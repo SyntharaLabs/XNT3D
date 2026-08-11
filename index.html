@@ -1,0 +1,2433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XNT3D — Quantum Game Theory on X1</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06060c;
+  --card:rgba(255,255,255,0.035);
+  --b0:rgba(255,255,255,0.07);
+  --b1:rgba(255,255,255,0.14);
+  --t1:#f2f2ff;
+  --t2:rgba(242,242,255,0.65);
+  --t3:rgba(242,242,255,0.35);
+  --t4:rgba(242,242,255,0.14);
+  --gold:#f5c842;
+  --gold-g:rgba(245,200,66,0.08);
+  --cyan:#00e5ff;
+  --cyan-g:rgba(0,229,255,0.06);
+  --green:#00ffb3;
+  --red:#ff4d6a;
+  --purple:#c084fc;
+  --purple-g:rgba(192,132,252,0.06);
+  --magenta:#e879f9;
+  --orange:#ff8c42;
+  --quasar:#00ffb3;
+  --nebula:#38bdf8;
+  --pulsar:#fbbf24;
+  --void:#ff4d6a;
+  --font:'Outfit',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--t1);font-family:var(--font);font-size:15px;line-height:1.55;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ─── AMBIENT GLOW ─── */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.bg::before{content:'';position:absolute;width:1100px;height:700px;top:-280px;left:50%;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(0,229,255,.1) 0%,rgba(192,132,252,.07) 35%,rgba(232,121,249,.03) 55%,transparent 70%);filter:blur(80px)}
+.bg::after{content:'';position:absolute;width:900px;height:900px;bottom:-350px;left:50%;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(192,132,252,.08) 0%,rgba(245,200,66,.04) 40%,rgba(232,121,249,.03) 60%,transparent 70%);filter:blur(100px)}
+
+.wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:0 20px 60px}
+
+/* ─── NAV ─── */
+nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid rgba(192,132,252,.1)}
+.nav-left{display:flex;align-items:center;gap:12px}
+/* .logo removed */
+.nav-title{font-size:22px;font-weight:800;letter-spacing:.15em;background:linear-gradient(90deg,var(--cyan),#fff 40%,var(--purple) 70%,var(--magenta));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 10px rgba(0,229,255,.2)) drop-shadow(0 0 20px rgba(192,132,252,.1))}
+.nav-round{font-size:11px;color:var(--t3);font-family:var(--mono);letter-spacing:.05em}
+.wallet-btn{padding:9px 20px;border-radius:999px;background:linear-gradient(135deg,rgba(0,229,255,.08),rgba(192,132,252,.08));border:1px solid rgba(0,229,255,.25);color:var(--t1);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:all .25s;letter-spacing:.01em}
+.wallet-btn:hover{border-color:rgba(0,229,255,.5);box-shadow:0 0 20px rgba(0,229,255,.12);transform:translateY(-1px)}
+.wallet-btn.connected{border-color:rgba(0,255,179,.4);box-shadow:0 0 15px rgba(0,255,179,.1)}
+
+/* ─── HERO ─── */
+.hero{text-align:center;padding:52px 0 28px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:20px;left:50%;transform:translateX(-50%);width:400px;height:200px;background:radial-gradient(ellipse,rgba(245,200,66,.06) 0%,transparent 70%);pointer-events:none}
+.hero-label{font-size:11.5px;font-weight:600;letter-spacing:.25em;text-transform:uppercase;color:var(--t3);margin-bottom:10px}
+
+/* Probability Pool — the prize */
+.hero-jackpot{font-size:clamp(52px,10vw,86px);font-weight:200;letter-spacing:-.04em;line-height:1;margin-bottom:2px;position:relative}
+.hero-jackpot .val{background:linear-gradient(90deg,var(--t1) 0%,var(--gold) 40%,var(--magenta) 65%,var(--t1) 85%);background-size:300%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:jackpot-glow 6s linear infinite}
+@keyframes jackpot-glow{0%{background-position:300% 0}100%{background-position:-100% 0}}
+.hero-jackpot .unit{font-size:.2em;letter-spacing:.18em;-webkit-text-fill-color:var(--t3);vertical-align:middle;margin-left:10px}
+
+/* ─── THE TIMER — DOMINANCE ─── */
+.timer-wrap{margin:32px 0 24px;position:relative;z-index:1}
+.timer-wrap::before{content:'';position:absolute;inset:-20px -40px;border-radius:40px;background:radial-gradient(ellipse at 50% 50%,rgba(192,132,252,.04) 0%,rgba(0,229,255,.02) 40%,transparent 70%);border:none;pointer-events:none}
+.timer{display:flex;align-items:center;justify-content:center;gap:0;position:relative;z-index:1}
+.timer-seg{text-align:center;min-width:90px}
+.timer-val{font-family:var(--mono);font-size:clamp(60px,13vw,96px);font-weight:400;letter-spacing:-.02em;line-height:1;color:var(--t1);text-shadow:0 0 40px rgba(0,229,255,.15),0 0 80px rgba(192,132,252,.08);transition:all .4s}
+.timer-lbl{font-size:10.5px;letter-spacing:.25em;text-transform:uppercase;color:var(--t3);margin-top:6px;font-weight:500}
+.timer-colon{font-family:var(--mono);font-size:clamp(40px,9vw,64px);color:rgba(192,132,252,.25);padding:0 6px;animation:pulse 1.2s step-end infinite;align-self:flex-start;margin-top:8px}
+@keyframes pulse{50%{opacity:.08}}
+.timer.urgent .timer-val{color:var(--red)!important;text-shadow:0 0 40px rgba(255,77,106,.3),0 0 80px rgba(255,77,106,.1)!important}
+.timer.urgent .timer-colon{color:rgba(255,77,106,.3)!important}
+.timer.urgent ~ .timer-wrap-glow{display:block}
+@keyframes urgentPulse{0%,100%{box-shadow:inset 0 0 30px rgba(255,77,106,.03),0 0 40px rgba(255,77,106,.04)}50%{box-shadow:inset 0 0 50px rgba(255,77,106,.06),0 0 80px rgba(255,77,106,.08)}}
+
+.hero-sub{font-size:13px;color:var(--t3);position:relative;z-index:1}
+.hero-sub .addr{color:var(--t2);font-family:var(--mono);font-weight:500}
+.hero-sub .team-chip{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;margin-left:5px;border:1px solid rgba(255,255,255,.08)}
+
+/* ─── STATS ─── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(192,132,252,.08);border-radius:16px;overflow:hidden;margin-bottom:22px;box-shadow:0 2px 20px rgba(0,0,0,.3),0 0 30px rgba(192,132,252,.03)}
+.stat{padding:16px 18px;background:var(--bg);text-align:center}
+.stat-l{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--t3);margin-bottom:5px}
+.stat-v{font-family:var(--mono);font-size:20px;font-weight:500;letter-spacing:-.01em}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
+
+/* ─── MAIN ─── */
+.quad-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:stretch}
+.quad-grid>.card,.quad-grid>.buy-card{display:flex;flex-direction:column}
+.quad-grid>.card>.card-b{flex:1}
+@media(max-width:800px){.quad-grid{grid-template-columns:1fr}.qviz-row{grid-template-columns:1fr!important}}
+
+/* ─── CLAIMABLE BANNER ─── */
+.claim-banner{display:none;margin:16px auto;padding:16px 24px;border-radius:12px;background:linear-gradient(135deg,rgba(0,255,179,.08),rgba(192,132,252,.06));border:1px solid rgba(0,255,179,.25);max-width:520px;text-align:center;animation:claimPulse 3s ease-in-out infinite;position:relative;z-index:2}
+.claim-banner .claim-title{font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--green);margin-bottom:8px;text-shadow:0 0 16px rgba(0,255,179,.3)}
+.claim-banner .claim-amount{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--t1);margin-bottom:4px}
+.claim-banner .claim-sub{font-size:11px;color:var(--t3);margin-bottom:12px}
+.claim-banner .claim-btn{padding:10px 28px;border-radius:10px;background:linear-gradient(135deg,rgba(0,255,179,.15),rgba(0,229,255,.1));border:1px solid rgba(0,255,179,.4);color:var(--green);font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;transition:all .25s;letter-spacing:.06em;text-shadow:0 0 10px rgba(0,255,179,.3)}
+.claim-banner .claim-btn:hover{background:linear-gradient(135deg,rgba(0,255,179,.25),rgba(0,229,255,.15));border-color:rgba(0,255,179,.6);transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,255,179,.2)}
+@keyframes claimPulse{0%,100%{border-color:rgba(0,255,179,.25);box-shadow:0 0 20px rgba(0,255,179,.05)}50%{border-color:rgba(0,255,179,.45);box-shadow:0 0 30px rgba(0,255,179,.12)}}
+
+/* ─── SEED DISPLAY ─── */
+.seed-display{text-align:center;margin:6px auto 0;font-size:11px;color:var(--t3)}
+.seed-display .seed-val{color:var(--orange);font-family:var(--mono);font-weight:500}
+
+/* ─── QUANTUM FIELD VIZ ─── */
+.qviz-section{margin:30px auto 20px;max-width:900px;padding:0 16px}
+.qviz-section .section-title{font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--t3);text-align:center;margin-bottom:16px}
+.qviz-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qviz-card{padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--b0);position:relative;overflow:hidden}
+.qviz-card .qviz-title{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:10px;text-align:center}
+.qviz-canvas{width:100%;height:220px;display:block}
+.qviz-legend{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;margin-top:10px}
+.qviz-legend-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--t3)}
+.qviz-legend-dot{width:6px;height:6px;border-radius:50%}
+.qviz-legend-val{font-family:var(--mono);color:var(--t2);font-weight:500}
+
+/* ─── CARD ─── */
+.card{border-radius:16px;background:var(--card);border:1px solid var(--b0);overflow:hidden;backdrop-filter:blur(12px)}
+.card-h{padding:13px 18px;border-bottom:1px solid rgba(192,132,252,.06);font-size:10.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--purple);display:flex;align-items:center;justify-content:space-between;text-shadow:0 0 10px rgba(192,132,252,.2)}
+.card-b{padding:18px}
+
+/* ─── TEAMS ─── */
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.team{position:relative;padding:16px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--b0);cursor:pointer;transition:all .25s;overflow:hidden}
+.team::after{content:'';position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 20% 20%,color-mix(in srgb,var(--tc) 10%,transparent),transparent 70%)}
+.team:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--tc) 30%,transparent)}
+.team:hover::after{opacity:1}
+.team.sel{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 25px color-mix(in srgb,var(--tc) 15%,transparent)}
+.team.sel::after{opacity:1}
+.team-icon{font-size:28px;margin-bottom:8px;position:relative;z-index:1;line-height:0}
+.team-name{font-size:15px;font-weight:700;color:var(--tc);margin-bottom:3px;position:relative;z-index:1}
+.team-desc{font-size:12px;color:var(--t2);line-height:1.45;margin-bottom:8px;position:relative;z-index:1}
+.team-tag{display:block;padding:4px 8px;border-radius:8px;font-size:9.5px;font-weight:600;background:color-mix(in srgb,var(--tc) 10%,transparent);border:1px solid color-mix(in srgb,var(--tc) 20%,transparent);color:var(--tc);position:relative;z-index:1;text-align:center;letter-spacing:.02em;line-height:1.3}
+
+/* Distribution bars */
+.dist{margin-top:14px;padding-top:12px;border-top:1px solid var(--b0);display:flex;flex-direction:column;gap:6px}
+.dist-row{display:grid;grid-template-columns:78px 1fr 38px;align-items:center;gap:8px;font-size:12px}
+.dist-label{color:var(--t3);font-weight:500}
+.dist-track{height:3px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden}
+.dist-fill{height:100%;border-radius:3px;transition:width .4s;box-shadow:0 0 6px currentColor}
+.dist-pct{font-family:var(--mono);font-size:11px;color:var(--t2);text-align:right;font-weight:500}
+
+/* ─── BUY PANEL — CASINO ENERGY ─── */
+.buy-card{border-radius:16px;background:linear-gradient(180deg,rgba(0,229,255,.03) 0%,rgba(192,132,252,.02) 100%);border:1px solid rgba(0,229,255,.12);overflow:hidden;box-shadow:0 4px 30px rgba(0,0,0,.3)}
+.buy-title{font-size:16px;font-weight:700;margin-bottom:14px;background:linear-gradient(90deg,var(--t1),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.quick-btns{display:flex;gap:5px;margin-bottom:12px}
+.qb{flex:1;padding:7px 0;border-radius:8px;background:rgba(0,0,0,.3);border:1px solid var(--b0);color:var(--t3);font-family:var(--mono);font-size:12px;font-weight:500;cursor:pointer;transition:all .2s}
+.qb:hover{background:rgba(255,255,255,.05);border-color:var(--b1);color:var(--t1)}
+.qb.a{background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.3);color:var(--cyan);box-shadow:0 0 10px rgba(0,229,255,.08)}
+.field-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:5px}
+.field-input{width:100%;padding:10px 13px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid var(--b0);color:var(--t1);font-family:var(--mono);font-size:14px;outline:none;transition:all .2s}
+.field-input:focus{border-color:rgba(0,229,255,.3);box-shadow:0 0 0 3px rgba(0,229,255,.06)}
+.cost-summary{padding:11px 12px;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid var(--b0);margin:12px 0}
+.cost-line{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+.cost-line .k{color:var(--t3);font-weight:500}
+.cost-line .v{font-family:var(--mono);color:var(--t2);font-weight:500}
+.cost-line.total{border-top:1px solid var(--b0);padding-top:8px;margin-top:5px}
+.cost-line.total .v{color:var(--gold);font-weight:700;font-size:13px}
+
+/* THE BUY BUTTON — neon casino glow */
+.buy-btn{width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,rgba(192,132,252,.15),rgba(0,229,255,.12),rgba(245,200,66,.08));border:1px solid rgba(192,132,252,.4);color:var(--t1);font-family:var(--font);font-size:15px;font-weight:700;cursor:pointer;position:relative;overflow:hidden;transition:all .25s;letter-spacing:.02em;text-shadow:0 0 12px rgba(192,132,252,.3)}
+.buy-btn::before{content:'';position:absolute;inset:-1px;border-radius:inherit;background:linear-gradient(135deg,rgba(192,132,252,.22),rgba(0,229,255,.18),rgba(245,200,66,.12));opacity:0;transition:opacity .25s}
+.buy-btn:hover{transform:translateY(-2px);box-shadow:0 6px 30px rgba(192,132,252,.2),0 0 60px rgba(0,229,255,.08),0 0 80px rgba(192,132,252,.06)}
+.buy-btn:hover::before{opacity:1}
+.buy-btn:active{transform:none}
+.buy-btn span{position:relative;z-index:1}
+
+/* (drip button removed) */
+
+/* ─── VAULT ─── */
+.vault-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.vault-item{padding:12px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--b0);text-align:center}
+.vault-label{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:4px}
+.vault-val{font-family:var(--mono);font-size:18px;font-weight:500;color:var(--green);text-shadow:0 0 12px rgba(0,255,179,.15)}
+.vault-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vault-btn{padding:10px;border-radius:8px;background:rgba(0,0,0,.2);border:1px solid var(--b0);color:var(--t2);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.vault-btn:hover{background:rgba(255,255,255,.05);color:var(--t1);border-color:var(--b1)}
+
+/* ─── RULES ─── */
+.rules{font-size:13px;color:var(--t2);line-height:1.7}
+.rules b{color:var(--t1);font-weight:600}
+.rules .hl{color:var(--gold);font-weight:700}
+.rule-split{display:flex;flex-direction:column;gap:5px;margin:12px 0;padding:12px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--b0)}
+.rule-split-row{display:flex;justify-content:space-between;font-size:12.5px}
+.rule-split-row .k{color:var(--t2);display:flex;align-items:center;gap:6px;font-weight:500}
+.rule-split-row .k::before{content:'';width:7px;height:7px;border-radius:2px;flex-shrink:0}
+.rule-split-row .v{font-family:var(--mono);color:var(--t2);font-weight:600}
+.rule-split-row.winner .k::before{background:var(--gold);box-shadow:0 0 6px var(--gold)}
+.rule-split-row.winner .v{color:var(--gold)}
+.rule-split-row.holders .k::before{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.rule-split-row.holders .v{color:var(--cyan)}
+.rule-split-row.seed .k::before{background:var(--green);box-shadow:0 0 6px var(--green)}
+.rule-split-row.seed .v{color:var(--green)}
+
+/* ─── HISTORY ─── */
+.hist-row{display:grid;grid-template-columns:42px 1fr 70px;gap:8px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--b0);font-size:13px}
+.hist-row:last-child{border-bottom:none}
+.hist-r{font-family:var(--mono);color:var(--t3);font-weight:500}
+.hist-w{font-family:var(--mono);color:var(--t2);text-align:center}
+.hist-p{font-family:var(--mono);color:var(--gold);text-align:right;font-weight:600}
+
+/* ─── COLLAPSE ─── */
+.collapse-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:opacity .15s}
+.collapse-header:hover{opacity:.75}
+.collapse-arrow{font-size:11px;color:var(--t3);transition:transform .25s}
+.collapse-arrow.open{transform:rotate(180deg)}
+.collapse-body{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.collapse-body.open{max-height:2000px}
+
+/* ─── AGENT SECTION ─── */
+.agent-note{font-size:13px;color:var(--t2);line-height:1.65;margin-bottom:14px}
+.agent-note b{color:var(--t1)}
+.agent-note a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(0,229,255,.3);transition:border-color .2s}
+.agent-note a:hover{border-color:var(--cyan)}
+.code-block{background:rgba(0,0,0,.4);border:1px solid var(--b0);border-radius:10px;padding:14px;font-family:var(--mono);font-size:11px;color:var(--t2);line-height:1.65;overflow-x:auto;white-space:pre}
+.code-block .cm{color:var(--t3)}.code-block .kw{color:var(--cyan)}.code-block .str{color:var(--green)}
+
+.faucet-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:linear-gradient(135deg,rgba(192,132,252,.06),rgba(0,229,255,.03));border:1px solid rgba(192,132,252,.18);margin-bottom:14px}
+.faucet-bar .label{font-size:10.5px;color:var(--purple);font-weight:700;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 0 8px rgba(192,132,252,.3)}
+.faucet-bar .val{font-family:var(--mono);font-size:14px;color:var(--t1);font-weight:600}
+.faucet-bar .note{font-size:10.5px;color:var(--t3);margin-left:auto}
+
+/* ─── TOAST ─── */
+.toast-area{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:6px;z-index:9999;pointer-events:none}
+.toast{padding:10px 14px;border-radius:12px;background:rgba(10,10,18,.95);border:1px solid var(--b1);font-size:13px;font-weight:500;color:var(--t1);min-width:220px;box-shadow:0 8px 30px rgba(0,0,0,.6);animation:tsi .3s ease,tso .3s ease 4.7s forwards;pointer-events:all;backdrop-filter:blur(12px)}
+@keyframes tsi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tso{to{opacity:0;transform:translateY(-5px)}}
+
+/* ─── WIN ANIMATION (for future) ─── */
+@keyframes gold-pulse{0%,100%{box-shadow:0 0 20px rgba(245,200,66,.1)}50%{box-shadow:0 0 40px rgba(245,200,66,.25)}}
+
+/* ─── TOOLTIPS ─── */
+.tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:rgba(192,132,252,.1);border:1px solid rgba(192,132,252,.2);color:var(--purple);font-size:7.5px;font-weight:700;cursor:help;margin-left:4px;flex-shrink:0;vertical-align:middle;line-height:1}
+.tip:hover{background:rgba(192,132,252,.2);border-color:rgba(192,132,252,.4)}
+.tip .tip-text{display:none!important}
+
+@media(max-width:600px){
+  nav{flex-wrap:wrap;gap:8px}
+  .timer-seg{min-width:65px}
+  .teams{grid-template-columns:1fr}
+  .timer-wrap::before{inset:-12px -16px}
+  .tip .tip-text{min-width:180px;max-width:240px}
+}
+</style>
+</head>
+<body>
+<div id="testnetBanner" style="background:linear-gradient(90deg,#ff4d6a,#ff8c42,#ff4d6a);background-size:200%;animation:testnetSlide 3s linear infinite;text-align:center;padding:8px 16px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#fff;position:relative;z-index:100">⚠ TESTNET ONLY — Use Test XNT Only — Not Real Funds ⚠</div>
+<style>@keyframes testnetSlide{0%{background-position:200% 0}100%{background-position:-200% 0}}</style>
+<div class="bg"></div>
+<div class="wrap">
+
+<!-- NAV -->
+<nav>
+  <div class="nav-left">
+    <div>
+      <div class="nav-title">XNT3D</div>
+      <div class="nav-round">Round <span id="hRound">1</span> · <span style="color:var(--gold)">TESTNET</span></div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="walletBal" style="display:none;font-family:var(--mono);font-size:12px;color:var(--green);font-weight:500"></span>
+    <button class="wallet-btn" id="walletBtn" onclick="connectWallet()">Connect Wallet</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <!-- Black hole — event horizon with gravitational lensing + accretion -->
+  <svg class="hero-bh" width="500" height="500" viewBox="0 0 500 500" fill="none" style="position:absolute;top:48%;left:50%;transform:translate(-50%,-48%);opacity:.32;pointer-events:none;z-index:0;filter:drop-shadow(0 0 28px rgba(192,132,252,.18)) drop-shadow(0 0 56px rgba(0,229,255,.10))">
+    <defs>
+      <radialGradient id="ehGlow" cx="50%" cy="40%">
+        <stop offset="0%" stop-color="rgba(192,132,252,.55)"/>
+        <stop offset="15%" stop-color="rgba(0,229,255,.35)"/>
+        <stop offset="35%" stop-color="rgba(232,121,249,.18)"/>
+        <stop offset="60%" stop-color="rgba(245,200,66,.07)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+      <radialGradient id="ehCore" cx="50%" cy="50%">
+        <stop offset="0%" stop-color="#000"/>
+        <stop offset="60%" stop-color="#010108"/>
+        <stop offset="85%" stop-color="rgba(6,6,12,.9)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+      <radialGradient id="lensRing" cx="50%" cy="50%">
+        <stop offset="85%" stop-color="transparent"/>
+        <stop offset="92%" stop-color="rgba(0,229,255,.22)"/>
+        <stop offset="96%" stop-color="rgba(245,200,66,.14)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+      <linearGradient id="funnelL" x1="50%" y1="0%" x2="50%" y2="100%">
+        <stop offset="0%" stop-color="rgba(0,229,255,.15)"/>
+        <stop offset="40%" stop-color="rgba(192,132,252,.08)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </linearGradient>
+    </defs>
+    <!-- Outer gravitational lensing glow -->
+    <ellipse cx="250" cy="200" rx="220" ry="170" fill="url(#ehGlow)" opacity=".85"/>
+    <!-- Photon ring — bright thin ring at event horizon edge -->
+    <circle cx="250" cy="200" r="62" fill="url(#lensRing)"/>
+    <!-- Accretion disk — tilted, multi-layered with doppler shift -->
+    <ellipse cx="250" cy="200" rx="190" ry="48" stroke="rgba(245,200,66,.08)" stroke-width="2.5" fill="none" transform="rotate(-6 250 200)">
+      <animateTransform attributeName="transform" type="rotate" values="-6 250 200;354 250 200" dur="60s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="250" cy="200" rx="165" ry="40" stroke="rgba(0,229,255,.12)" stroke-width="1.5" fill="none" transform="rotate(-6 250 200)">
+      <animateTransform attributeName="transform" type="rotate" values="-6 250 200;354 250 200" dur="45s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="250" cy="200" rx="140" ry="32" stroke="rgba(192,132,252,.15)" stroke-width="1" fill="none" transform="rotate(-6 250 200)">
+      <animateTransform attributeName="transform" type="rotate" values="-6 250 200;354 250 200" dur="35s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="250" cy="200" rx="115" ry="24" stroke="rgba(232,121,249,.12)" stroke-width=".8" fill="none" transform="rotate(-6 250 200)">
+      <animateTransform attributeName="transform" type="rotate" values="-6 250 200;354 250 200" dur="28s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="250" cy="200" rx="88" ry="16" stroke="rgba(245,200,66,.1)" stroke-width=".6" fill="none" transform="rotate(-6 250 200)">
+      <animateTransform attributeName="transform" type="rotate" values="-6 250 200;354 250 200" dur="20s" repeatCount="indefinite"/>
+    </ellipse>
+    <!-- Event horizon — absolute dark core -->
+    <circle cx="250" cy="200" r="45" fill="url(#ehCore)"/>
+    <!-- Photon sphere — razor thin bright ring -->
+    <circle cx="250" cy="200" r="48" stroke="rgba(0,229,255,.38)" stroke-width=".8" fill="none"/>
+    <circle cx="250" cy="200" r="50" stroke="rgba(245,200,66,.18)" stroke-width=".4" fill="none"/>
+    <!-- Hawking radiation shimmer -->
+    <circle cx="250" cy="200" r="56" stroke="rgba(192,132,252,.04)" stroke-width=".4" fill="none" stroke-dasharray="1.5 4">
+      <animateTransform attributeName="transform" type="rotate" values="0 250 200;360 250 200" dur="25s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="250" cy="200" r="64" stroke="rgba(0,229,255,.03)" stroke-width=".3" fill="none" stroke-dasharray="1 6">
+      <animateTransform attributeName="transform" type="rotate" values="360 250 200;0 250 200" dur="40s" repeatCount="indefinite"/>
+    </circle>
+    <!-- Funnel — gravitational well curving into singularity -->
+    <path d="M195,220 Q215,290 238,380 Q244,425 250,460" stroke="url(#funnelL)" stroke-width=".7" fill="none" opacity=".5"/>
+    <path d="M305,220 Q285,290 262,380 Q256,425 250,460" stroke="url(#funnelL)" stroke-width=".7" fill="none" opacity=".5"/>
+    <path d="M215,225 Q232,300 244,375 Q247,415 250,455" stroke="rgba(192,132,252,.05)" stroke-width=".4" fill="none"/>
+    <path d="M285,225 Q268,300 256,375 Q253,415 250,455" stroke="rgba(192,132,252,.05)" stroke-width=".4" fill="none"/>
+    <!-- Matter spiraling into event horizon -->
+    <circle r="1.5" fill="rgba(0,229,255,.7)">
+      <animateMotion dur="3.5s" repeatCount="indefinite" path="M140,180 Q180,190 220,197 Q240,200 250,200"/>
+      <animate attributeName="opacity" values="0;.9;.4;0" dur="3.5s" repeatCount="indefinite"/>
+      <animate attributeName="r" values="1.5;1;.3" dur="3.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="1.2" fill="rgba(245,200,66,.6)">
+      <animateMotion dur="4.2s" repeatCount="indefinite" path="M350,175 Q310,188 270,196 Q255,200 250,200" begin=".8s"/>
+      <animate attributeName="opacity" values="0;.8;.3;0" dur="4.2s" repeatCount="indefinite" begin=".8s"/>
+    </circle>
+    <circle r="1" fill="rgba(192,132,252,.6)">
+      <animateMotion dur="3s" repeatCount="indefinite" path="M170,160 Q200,178 235,194 Q248,200 250,200" begin="1.5s"/>
+      <animate attributeName="opacity" values="0;.7;0" dur="3s" repeatCount="indefinite" begin="1.5s"/>
+    </circle>
+    <circle r=".8" fill="rgba(232,121,249,.5)">
+      <animateMotion dur="5s" repeatCount="indefinite" path="M330,165 Q295,182 265,195 Q252,200 250,200" begin="2.2s"/>
+      <animate attributeName="opacity" values="0;.6;0" dur="5s" repeatCount="indefinite" begin="2.2s"/>
+    </circle>
+    <circle r="1.3" fill="rgba(0,255,179,.5)">
+      <animateMotion dur="4s" repeatCount="indefinite" path="M250,130 Q250,160 250,190 Q250,198 250,200" begin="1s"/>
+      <animate attributeName="opacity" values="0;.5;0" dur="4s" repeatCount="indefinite" begin="1s"/>
+    </circle>
+    <!-- Matter falling through funnel -->
+    <circle r=".8" fill="rgba(192,132,252,.35)">
+      <animateMotion dur="6s" repeatCount="indefinite" path="M250,210 Q246,275 248,350 Q249,410 250,455"/>
+      <animate attributeName="opacity" values=".4;.2;0" dur="6s" repeatCount="indefinite"/>
+    </circle>
+    <circle r=".6" fill="rgba(0,229,255,.25)">
+      <animateMotion dur="7.5s" repeatCount="indefinite" path="M250,215 Q242,285 247,360 Q249,420 250,458" begin="2.5s"/>
+      <animate attributeName="opacity" values=".3;.15;0" dur="7.5s" repeatCount="indefinite" begin="2.5s"/>
+    </circle>
+    <!-- Singularity glow -->
+    <circle cx="250" cy="458" r="2" fill="rgba(192,132,252,.25)"/>
+    <circle cx="250" cy="458" r="8" fill="none" stroke="rgba(0,229,255,.06)" stroke-width=".8">
+      <animate attributeName="r" values="5;12;5" dur="6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".15;0;.15" dur="6s" repeatCount="indefinite"/>
+    </circle>
+  </svg>
+  <div class="timer-wrap" style="margin-bottom:12px">
+    <div class="timer" id="timerRow">
+      <div class="timer-seg"><div class="timer-val" id="tH">00</div><div class="timer-lbl">hours</div></div>
+      <div class="timer-colon">:</div>
+      <div class="timer-seg"><div class="timer-val" id="tM">30</div><div class="timer-lbl">minutes</div></div>
+      <div class="timer-colon">:</div>
+      <div class="timer-seg"><div class="timer-val" id="tS">00</div><div class="timer-lbl">seconds</div></div>
+    </div>
+    <div style="text-align:center;margin-top:8px;font-size:12px;color:var(--t3);position:relative;z-index:1">Decoherence Timer <span class="tip">ⓘ<span class="tip-text">When this reaches zero, the wave function collapses. Time added per qubit follows diminishing returns — early entries add ~30s/qubit, but as total qubits grow the bonus shrinks. Max 2 hour cap. The last entry before collapse is the definitive observer — determined by on-chain clock.</span></span></div>
+    <div id="calcOverlay" style="display:none;text-align:center;margin-top:10px;padding:10px 20px;border-radius:10px;background:linear-gradient(135deg,rgba(192,132,252,.08),rgba(0,229,255,.05));border:1px solid rgba(192,132,252,.2);position:relative;z-index:2;animation:claimPulse 2s ease-in-out infinite">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--purple);text-shadow:0 0 12px rgba(192,132,252,.3)">⟐ Calculating quantum probabilities…</div>
+      <div style="font-size:10px;color:var(--t3);margin-top:4px">Verifying final observer on-chain</div>
+    </div>
+  </div>
+
+  <div class="hero-label" style="position:relative;z-index:1">Quantum Probability Field</div>
+  <div class="hero-jackpot" style="position:relative;z-index:1"><span class="val" id="jVal">0.000</span><span class="unit">XNT</span></div>
+
+  <div class="hero-sub" style="margin-bottom:8px">
+    Last observer · <span class="addr" id="lastAddr">—</span>
+    <span class="team-chip" id="lastChip" style="background:rgba(0,255,179,.08);color:var(--quasar);border-color:rgba(0,255,179,.15)">⚛ Quasar</span>
+  </div>
+
+  <div id="claimWindowBanner" style="display:none;margin:8px auto;padding:12px 24px;border-radius:10px;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.3);color:var(--cyan);font-size:13px;font-weight:600;max-width:480px;text-align:center;position:relative;z-index:1">
+    ◇ Claim window open — withdraw your dividends! New round starts in <span id="claimWindowCountdown">…</span>
+  </div>
+  <div id="roundEndBanner" style="display:none;margin:8px auto;padding:10px 20px;border-radius:10px;background:rgba(255,77,106,.1);border:1px solid rgba(255,77,106,.3);color:var(--red);font-size:13px;font-weight:600;max-width:400px;text-align:center;position:relative;z-index:1">
+    ⟐ Round ended — <button onclick="endRound()" style="background:rgba(192,132,252,.15);border:1px solid rgba(192,132,252,.4);color:var(--t1);padding:4px 14px;border-radius:8px;cursor:pointer;font-family:var(--font);font-weight:600;font-size:12px;margin-left:6px">Start Next Round</button>
+  </div>
+  <div id="forceEndBanner" style="display:none"></div>
+  <div id="claimBanner" class="claim-banner">
+    <div class="claim-title">⟐ Wave Collapsed — Dividends Earned</div>
+    <div class="claim-amount" id="claimAmount">0.000 XNT</div>
+    <div class="claim-sub">From holder distribution + collapse event</div>
+    <button class="claim-btn" onclick="withdraw()" title="Send your claimable XNT from the vault back to your wallet. This cashes out rewards, it does not buy more qubits." aria-label="Phase Shift to Wallet. Send claimable XNT from the vault back to your wallet." style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;gap:3px">
+      <span>◇ Phase Shift to Wallet</span>
+      <span style="font-size:10px;font-weight:500;color:var(--t3)">Send claimable XNT back to your wallet</span>
+    </button>
+  </div>
+  <div class="seed-display" id="seedDisplay" style="display:none">
+    ⟡ Next round seed: <span class="seed-val" id="seedVal">0.000</span> XNT
+  </div>
+  <div id="burnDisplay" style="display:none;text-align:center;margin:6px auto 0;font-size:11px;color:var(--t3)">
+    🔥 AGI Burn Pool: <span style="color:var(--red);font-family:var(--mono);font-weight:500" id="burnVal">0.000</span> AGI
+    <span class="tip">ⓘ<span class="tip-text">1% of every qubit purchase accumulates here. On mainnet, this pool is periodically used to buy AGI tokens on the open market and burn them permanently — reducing supply and aligning XNT3D with the broader X1 ecosystem.</span></span>
+  </div>
+</section>
+
+<!-- MAIN: Buy (left) + Vaults/Claim (right) -->
+<!-- ROW 1: Buy + Alignments -->
+<!-- QUADRANT GRID: Buy (TL), Claim (TR), Alignment (BL), History (BR) -->
+<div class="quad-grid">
+  <!-- TOP LEFT: ENTER THE FIELD -->
+  <div class="buy-card">
+    <div class="card-b" style="display:flex;flex-direction:column;height:100%">
+      <div class="buy-title">Enter the Quantum Field</div>
+      <div style="padding:5px 10px;border-radius:6px;background:rgba(192,132,252,.06);border:1px solid rgba(192,132,252,.12);margin-bottom:10px;font-size:10px;color:var(--purple);line-height:1.4;text-align:center">Choose your <b>alignment</b> below before entering. It's locked for the round!</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div style="padding:8px;border-radius:6px;background:rgba(0,0,0,.2);border:1px solid var(--b0);text-align:center">
+          <div style="font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3)">Your Qubits</div>
+          <div style="font-family:var(--mono);font-size:18px;color:var(--gold)" id="sMK">0</div>
+        </div>
+        <div style="padding:8px;border-radius:6px;background:rgba(0,0,0,.2);border:1px solid var(--b0);text-align:center">
+          <div style="font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3)">Field Qubits</div>
+          <div style="font-family:var(--mono);font-size:18px;color:var(--purple)" id="sK">0</div>
+        </div>
+      </div>
+      <div style="margin-bottom:10px">
+        <div class="field-label">Qubits to buy</div>
+        <input class="field-input" id="kIn" type="number" min="1" value="1" oninput="onKI(this.value)" placeholder="Enter number of qubits">
+      </div>
+      <div class="cost-summary">
+        <div class="cost-line"><span class="k">Price / qubit</span><span class="v" id="cP">0.0010 XNT</span></div>
+        <div class="cost-line"><span class="k">Timer added</span><span class="v" id="cTi">~30s</span></div>
+        <div class="cost-line total"><span class="k">Total cost</span><span class="v" id="cT">0.0010 XNT</span></div>
+      </div>
+      <div style="flex:1;min-height:6px"></div>
+      <button class="buy-btn" onclick="buyQubits()" title="Buy qubits using your selected alignment. More qubits increase your share of future holder dividends for this round." aria-label="Enter the Field. Buy qubits using your selected alignment to increase your dividend share." style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;gap:4px">
+        <span>⚡ Enter the Field</span>
+        <span style="font-size:10px;font-weight:500;color:rgba(255,255,255,.72)">Buy qubits and increase your dividend share</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TOP RIGHT: PARTICLE VAULT (CLAIM) -->
+  <div class="card">
+    <div class="card-h" style="color:var(--green);text-shadow:0 0 10px rgba(0,255,179,.15)">◇ Particle Vault</div>
+    <div class="card-b" style="display:flex;flex-direction:column;height:100%">
+      <div style="text-align:center;padding:20px 10px;border-radius:10px;background:linear-gradient(135deg,rgba(0,255,179,.04),rgba(0,229,255,.03));border:1px solid rgba(0,255,179,.1);margin-bottom:12px">
+        <div style="font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--t3);margin-bottom:6px">Claimable Balance</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:500;color:var(--green);text-shadow:0 0 16px rgba(0,255,179,.2);line-height:1" id="vD">0.000</div>
+        <div style="font-size:10px;color:var(--t3);margin-top:6px">XNT</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <div style="padding:10px;border-radius:8px;background:rgba(0,0,0,.2);border:1px solid var(--b0);text-align:center">
+          <div style="font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);margin-bottom:3px">Total In</div>
+          <div style="font-family:var(--mono);font-size:14px;color:var(--red)" id="posIn">0.000</div>
+        </div>
+        <div style="padding:10px;border-radius:8px;background:rgba(0,0,0,.2);border:1px solid var(--b0);text-align:center">
+          <div style="font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);margin-bottom:3px">Total Out</div>
+          <div style="font-family:var(--mono);font-size:14px;color:var(--green)" id="posOut">0.000</div>
+        </div>
+      </div>
+      <div style="text-align:center;padding:6px;border-radius:6px;background:rgba(0,0,0,.15);margin-bottom:12px">
+        <span style="font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3)">Net P&L </span>
+        <span style="font-family:var(--mono);font-size:14px;font-weight:600" id="posNet">0.000</span>
+        <span style="font-size:9px;color:var(--t3)"> XNT</span>
+      </div>
+      <div style="flex:1;min-height:6px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="vault-btn" onclick="withdraw()" title="Withdraw your claimable XNT from the Particle Vault to your wallet. Use this to cash out dividends and rewards." aria-label="Phase Shift Out. Withdraw claimable XNT from the Particle Vault to your wallet." style="padding:14px;background:linear-gradient(135deg,rgba(0,255,179,.1),rgba(0,229,255,.06));border-color:rgba(0,255,179,.3);color:var(--green);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;gap:3px">
+          <span>◇ Phase Shift Out</span>
+          <span style="font-size:9px;font-weight:500;color:var(--t3)">Withdraw XNT to wallet</span>
+        </button>
+        <button class="vault-btn" onclick="reload()" title="Take your claimable XNT and immediately convert it into more qubits in one transaction. This compounds instead of cashing out." aria-label="Re-entangle. Convert claimable XNT into more qubits in one transaction." style="padding:14px;background:linear-gradient(135deg,rgba(192,132,252,.1),rgba(0,229,255,.06));border-color:rgba(192,132,252,.3);color:var(--purple);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;gap:3px">
+          <span>◈ Re-entangle</span>
+          <span style="font-size:9px;font-weight:500;color:var(--t3)">Compound into more qubits</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM LEFT: ALIGNMENTS -->
+  <div class="card">
+    <div class="card-h">Choose Alignment <span class="tip" style="margin-left:auto">ⓘ<span class="tip-text">Your alignment determines how your XNT is distributed. Locked for the entire round once you enter.</span></span></div>
+    <div id="alignLock" style="display:none;padding:5px 12px;border-bottom:1px solid rgba(192,132,252,.08);background:rgba(192,132,252,.04);font-size:10px;color:var(--purple);text-align:center">⟐ Alignment locked for this round</div>
+    <div class="card-b">
+      <div class="teams">
+        <div class="team sel" style="--tc:var(--quasar)" onclick="selTeam(0,this)">
+          <div class="team-icon"><svg width="28" height="28" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="6" fill="rgba(0,255,179,.15)" stroke="var(--quasar)" stroke-width="1.5"/><circle cx="16" cy="16" r="11" stroke="var(--quasar)" stroke-width=".7" opacity=".5" stroke-dasharray="2 3"/><circle cx="16" cy="16" r="3" fill="var(--quasar)" opacity=".8"/></svg></div>
+          <div class="team-name">Quasar</div>
+          <div class="team-desc">Max dividends</div>
+          <span class="team-tag">90% holders · 5% pool · 5% next · 1% AGI burn</span>
+        </div>
+        <div class="team" style="--tc:var(--nebula)" onclick="selTeam(1,this)">
+          <div class="team-icon"><svg width="28" height="28" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="4" fill="rgba(56,189,248,.2)" stroke="var(--nebula)" stroke-width="1.5"/><ellipse cx="16" cy="16" rx="10" ry="7" stroke="var(--nebula)" stroke-width=".6" opacity=".4" transform="rotate(25 16 16)"/><circle cx="16" cy="16" r="2" fill="var(--nebula)" opacity=".9"/></svg></div>
+          <div class="team-name">Nebula</div>
+          <div class="team-desc">Pool-heavy</div>
+          <span class="team-tag">42% holders · 38% pool · 20% next · 1% AGI burn</span>
+        </div>
+        <div class="team" style="--tc:var(--pulsar)" onclick="selTeam(2,this)">
+          <div class="team-icon"><svg width="28" height="28" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="5" fill="rgba(251,191,36,.12)" stroke="var(--pulsar)" stroke-width="1.5"/><circle cx="16" cy="16" r="2.5" fill="var(--pulsar)" opacity=".8"/><path d="M16 4 L16 8 M16 24 L16 28" stroke="var(--pulsar)" stroke-width="1.2" opacity=".5"/></svg></div>
+          <div class="team-name">Pulsar</div>
+          <div class="team-desc">Balanced 60/40</div>
+          <span class="team-tag">60% holders · 40% pool · 0% next · 1% AGI burn</span>
+        </div>
+        <div class="team" style="--tc:var(--void)" onclick="selTeam(3,this)">
+          <div class="team-icon"><svg width="28" height="28" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="8" stroke="var(--void)" stroke-width=".7" opacity=".3"/><circle cx="16" cy="16" r="5" stroke="var(--void)" stroke-width="1" opacity=".5"/><circle cx="16" cy="16" r="2.5" fill="rgba(255,77,106,.2)" stroke="var(--void)" stroke-width="1.5"/></svg></div>
+          <div class="team-name">Void</div>
+          <div class="team-desc">Seeds future rounds</div>
+          <span class="team-tag">53% holders · 5% pool · 42% next · 1% AGI burn</span>
+        </div>
+      </div>
+      <div class="dist">
+        <div class="dist-row"><span class="dist-label">Pool</span><div class="dist-track"><div class="dist-fill" id="dPot" style="width:29.9%;background:var(--gold)"></div></div><span class="dist-pct" id="dPotP">29.9%</span></div>
+        <div class="dist-row"><span class="dist-label">Holders</span><div class="dist-track"><div class="dist-fill" id="dKey" style="width:56%;background:var(--cyan)"></div></div><span class="dist-pct" id="dKeyP">56%</span></div>
+        <div class="dist-row"><span class="dist-label">Next Round</span><div class="dist-track"><div class="dist-fill" id="dNxt" style="width:14%;background:var(--green)"></div></div><span class="dist-pct" id="dNxtP">14%</span></div>
+        <div class="dist-row"><span class="dist-label">🔥 Burn</span><div class="dist-track"><div class="dist-fill" style="width:1%;background:var(--red)"></div></div><span class="dist-pct" style="color:var(--red)">1%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM RIGHT: ROUND HISTORY + ACTIVITY -->
+  <div class="card">
+    <div class="card-h collapse-header" onclick="toggleHistory()" style="cursor:pointer">
+      <span>Round History</span>
+      <span class="collapse-arrow open" id="histArrow">▼</span>
+    </div>
+    <div class="collapse-body open" id="histBody">
+      <div id="histList" style="max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(192,132,252,.2) transparent">
+        <div class="hist-row"><span class="hist-r">—</span><span class="hist-w" style="color:var(--t3)">Loading…</span><span class="hist-p">—</span></div>
+      </div>
+    </div>
+    <div class="card-h" style="border-top:1px solid rgba(192,132,252,.06);border-bottom:none;font-size:9px;padding:8px 16px">Your Activity</div>
+    <div id="roundSpendLog" style="max-height:120px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(192,132,252,.2) transparent">
+      <div style="padding:12px;text-align:center;font-size:11px;color:var(--t4)">Connect wallet to view</div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden elements for JS compatibility -->
+<span id="posIn_h" style="display:none"></span><span id="posOut_h" style="display:none"></span><span id="sP2" style="display:none"></span>
+<canvas id="volChart" style="display:none"></canvas><div id="volChartEmpty" style="display:none"></div>
+<span id="sMD" style="display:none">0</span>
+
+<!-- QUANTUM FIELD VISUALIZATION -->
+<div class="qviz-section">
+  <div class="section-title">Quantum Field State</div>
+  <div class="qviz-row">
+    <div class="qviz-card">
+      <div class="qviz-title">Your Entanglement</div>
+      <div style="position:relative">
+      <canvas class="qviz-canvas" id="vizYou"></canvas>
+      <div id="vizYouEmpty" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--t4);font-size:11px;z-index:2;pointer-events:none">Connect wallet to observe your field state</div>
+      </div>
+      <div class="qviz-legend" id="legendYou"></div>
+    </div>
+    <div class="qviz-card">
+      <div class="qviz-title">Field Concentration</div>
+      <canvas class="qviz-canvas" id="vizAll"></canvas>
+      <div class="qviz-legend" id="legendAll"></div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW TO PLAY -->
+<div class="card" style="margin-top:20px">
+  <div class="card-h collapse-header" onclick="toggleGuide()" style="color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.2)">
+    <span>◈ How to Play</span>
+    <span class="collapse-arrow" id="guideArrow">▼</span>
+  </div>
+  <div class="collapse-body" id="guideBody">
+    <div class="card-b" style="font-size:13.5px;color:var(--t2);line-height:1.75">
+
+      <div style="padding:14px;border-radius:10px;background:linear-gradient(135deg,rgba(0,229,255,.04),rgba(192,132,252,.04));border:1px solid rgba(0,229,255,.1);margin-bottom:16px">
+        <div style="font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:10px">◇ How it works</div>
+        <div style="font-size:12px;color:var(--t2);line-height:2">
+          <div>💸 <b style="color:var(--t1)">Buy qubits with XNT.</b> Every purchase adds time to a countdown timer and earns you a share of future buys.</div>
+          <div>⏱ <b style="color:var(--t1)">The last person to buy before the timer hits zero wins 48% of the pot.</b></div>
+          <div>📈 <b style="color:var(--t1)">Everyone holding qubits earns dividends</b> every time someone new buys in — the more qubits you hold, the bigger your cut.</div>
+          <div>🎯 <b style="color:var(--t1)">Pick an alignment</b> when you enter — it decides how your buy splits between the pot, dividends, and the next round. Locked in for the round.</div>
+          <div>💰 <b style="color:var(--t1)">Withdraw your earnings anytime</b> — during the round, between rounds, whenever. Your balance never expires.</div>
+          <div>🔥 <b style="color:var(--t1)">1% of every buy burns AGI</b> — permanently removing it from supply.</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin-bottom:6px">⟐ Connect & Enter</div>
+        <p>Connect your X1 Wallet. Choose your alignment (locked for the entire round once you enter). Select how many qubits and hit <b style="color:var(--t1)">Enter the Field</b>. Each qubit adds time to the decoherence timer with <b style="color:var(--t1)">diminishing returns</b> — early entries get ~30s/qubit, but the bonus shrinks as more qubits enter the field. Timer caps at <b style="color:var(--t1)">2 hours</b>. Price per qubit increases as more enter — early = cheaper.</p>
+        <p style="margin-top:8px"><b style="color:var(--red)">Event Horizon:</b> As the timer approaches zero, time additions are severely capped — last 5 minutes: max +90s, last 2 minutes: max +30s, last 30 seconds: max +5s. This ensures decoherence <i>will</i> occur regardless of last-second buying pressure. The winner is determined by the chain's clock, not the UI — the last successful entry before timer_end is definitive and provable on-chain.</p>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--purple);margin-bottom:6px">⟐ Alignments</div>
+        <p style="margin-bottom:8px">Your alignment determines how your XNT is distributed. Change it freely between entries.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div style="padding:8px 10px;border-radius:6px;background:rgba(0,255,179,.04);border:1px solid rgba(0,255,179,.1);font-size:11px"><span style="color:var(--quasar);font-weight:700">⚛ Quasar</span> · <span style="color:var(--t2)">90% holders · 5% pool · 5% next · 1% AGI burn</span></div>
+          <div style="padding:8px 10px;border-radius:6px;background:rgba(56,189,248,.04);border:1px solid rgba(56,189,248,.1);font-size:11px"><span style="color:var(--nebula);font-weight:700">⟳ Nebula</span> · <span style="color:var(--t2)">42% holders · 38% pool · 20% next · 1% AGI burn</span></div>
+          <div style="padding:8px 10px;border-radius:6px;background:rgba(251,191,36,.04);border:1px solid rgba(251,191,36,.1);font-size:11px"><span style="color:var(--pulsar);font-weight:700">✦ Pulsar</span> · <span style="color:var(--t2)">60% holders · 40% pool · 0% next · 1% AGI burn</span></div>
+          <div style="padding:8px 10px;border-radius:6px;background:rgba(255,77,106,.04);border:1px solid rgba(255,77,106,.1);font-size:11px"><span style="color:var(--void);font-weight:700">◉ Void</span> · <span style="color:var(--t2)">53% holders · 5% pool · 42% next · 1% AGI burn</span></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--green);margin-bottom:6px">⟐ Earning Dividends</div>
+        <p>Every new entry distributes XNT to all qubit holders proportionally. More qubits = larger share. Dividends accumulate in your waveform automatically — phase shift them out or re-entangle into more qubits.</p>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:6px">⟐ Decoherence Event</div>
+        <p style="margin-bottom:10px">When the timer reaches zero, decoherence occurs and the probability field collapses:</p>
+        <div style="display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--b0)">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2);display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px var(--gold);flex-shrink:0"></span>Last observer (final entry)</span><span style="font-family:var(--mono);color:var(--gold);font-weight:600">48%</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2);display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:2px;background:var(--cyan);box-shadow:0 0 6px var(--cyan);flex-shrink:0"></span>All qubit holders</span><span style="font-family:var(--mono);color:var(--cyan);font-weight:600">35%</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2);display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:2px;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0"></span>Seeds next round</span><span style="font-family:var(--mono);color:var(--green);font-weight:600">17%</span></div>
+        </div>
+        <p style="margin-top:8px">A new round begins immediately, seeded by the carried-over pool. Each round's starting pool grows from accumulated seeds — creating compounding field energy.</p>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--red);margin-bottom:6px">⟐ AGI Buy &amp; Burn</div>
+        <p style="margin-bottom:8px"><b style="color:var(--t1)">1% of every qubit purchase</b> is automatically allocated to the AGI burn pool. This pool is periodically used to:</p>
+        <div style="padding:10px;border-radius:8px;background:rgba(255,77,106,.04);border:1px solid rgba(255,77,106,.12);margin-bottom:8px">
+          <div style="font-size:12px;color:var(--t2);line-height:1.7">
+            1. <b style="color:var(--t1)">Buy AGI</b> on the open market (mainnet: <span style="font-family:var(--mono);font-size:10px;color:var(--t3)">7SXmUp...L3ER</span>)<br>
+            2. <b style="color:var(--t1)">Burn permanently</b> — tokens sent to a dead address, removing them from supply forever
+          </div>
+        </div>
+        <p>This creates <b style="color:var(--red)">deflationary pressure</b> on AGI with every entry into the quantum field — aligning XNT3D with the broader X1 ecosystem and the AgentID Protocol. The more the game is played, the more AGI gets burned. On testnet, the burn pool accumulates for tracking; on mainnet, burns execute automatically via on-chain swap.</p>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:6px">⟐ Particle Vault</div>
+        <p>Dividends and collapse rewards accumulate here. <b style="color:var(--t1)">Phase Shift Out</b> → send to your wallet. <b style="color:var(--t1)">Re-entangle</b> → convert back into qubits for compounding returns.</p>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:6px">⟐ Simple Earnings</div>
+        <p>All holder dividends go <b style="color:var(--t1)">directly to your claimable vault</b> — no lockups, no escrow. Withdraw to your wallet anytime with <b style="color:var(--t1)">Phase Shift Out</b>, or compound by re-entangling into more qubits.</p>
+      </div>
+
+      <div style="padding:10px 14px;border-radius:8px;background:rgba(255,77,106,.04);border:1px solid rgba(255,77,106,.1);font-size:10.5px;color:var(--t3);line-height:1.6">
+        XNT3D is an experimental quantum game theory protocol on X1 Blockchain. Outcomes are probabilistic — past distributions do not guarantee future results. Only enter with funds you can afford to lose. Smart contract interactions are irreversible.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- CONTRACT INFO — very bottom -->
+<div style="text-align:center;padding:30px 0 10px;font-size:11px;color:var(--t4)">
+  <span style="font-family:var(--mono)">Program: D6DzxpfEXreUaHvDMCjp92kU1nY7rLBTrzP5bkoW19E2</span><br>
+  <span>XNT3D — Quantum Game Theory on X1 · Testnet</span>
+  <div style="margin-top:14px;padding:12px 20px;border-radius:8px;background:rgba(255,77,106,.04);border:1px solid rgba(255,77,106,.1);max-width:600px;margin-left:auto;margin-right:auto">
+    <div style="font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:4px">⚠ Disclaimer</div>
+    <div style="font-size:10px;color:var(--t3);line-height:1.6">By interacting with XNT3D, you acknowledge this is an experimental smart contract on testnet. The developer is <b style="color:var(--t2)">not responsible for any loss of funds</b>. You participate at your own risk. This is not financial advice. Smart contracts may contain bugs. Always verify transactions before signing. Use only funds you can afford to lose.</div>
+  </div>
+</div>
+
+</div>
+<div class="toast-area" id="ta"></div>
+
+<!-- Solana Web3 + Buffer polyfill for browser -->
+<script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
+<script>
+// Solana web3 from IIFE
+const { Connection, PublicKey, Transaction, TransactionInstruction, SystemProgram, LAMPORTS_PER_SOL } = solanaWeb3;
+
+// ─── On-chain constants ───
+const PROGRAM_ID = new PublicKey('D6DzxpfEXreUaHvDMCjp92kU1nY7rLBTrzP5bkoW19E2');
+const RPC_URL = 'https://rpc.testnet.x1.xyz';
+const connection = new Connection(RPC_URL, 'confirmed');
+
+// PDA derivations
+let GAME_PDA, GAME_BUMP, VAULT_PDA, VAULT_BUMP;
+(async () => {
+  [GAME_PDA, GAME_BUMP] = PublicKey.findProgramAddressSync([new TextEncoder().encode('xnt3d_game')], PROGRAM_ID);
+  [VAULT_PDA, VAULT_BUMP] = PublicKey.findProgramAddressSync([new TextEncoder().encode('xnt3d_vault')], PROGRAM_ID);
+  console.log('XNT3D | Game PDA:', GAME_PDA.toBase58(), '| Vault PDA:', VAULT_PDA.toBase58());
+})();
+
+function getPlayerPDA(wallet) {
+  const pk = (wallet instanceof PublicKey) ? wallet : new PublicKey(wallet);
+  const pkBytes = new Uint8Array(pk.toBytes());
+  const [pda] = PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode('xnt3d_player'), pkBytes],
+    PROGRAM_ID
+  );
+  // Debug logging removed to reduce console spam
+  return pda;
+}
+
+// Anchor discriminators (first 8 bytes of sha256("global:<method_name>"))
+async function anchorDisc(name) {
+  const data = new TextEncoder().encode('global:' + name);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return new Uint8Array(hash).slice(0, 8);
+}
+
+// ─── Deserialization helpers ───
+function readU64(buf, offset) {
+  // Read as two 32-bit values (little-endian)
+  const lo = buf[offset] | (buf[offset+1]<<8) | (buf[offset+2]<<16) | (buf[offset+3]<<24);
+  const hi = buf[offset+4] | (buf[offset+5]<<8) | (buf[offset+6]<<16) | (buf[offset+7]<<24);
+  return (hi >>> 0) * 0x100000000 + (lo >>> 0);
+}
+function readI64(buf, offset) { return readU64(buf, offset); } // timestamps fit in safe range
+function readU128(buf, offset) {
+  // We only need this for earnings_per_qubit comparison, return as BigInt
+  let val = 0n;
+  for (let i = 15; i >= 0; i--) val = (val << 8n) | BigInt(buf[offset + i]);
+  return val;
+}
+function readBool(buf, offset) { return buf[offset] !== 0; }
+function readPubkey(buf, offset) { return new PublicKey(buf.slice(offset, offset + 32)); }
+
+function parseGameState(data) {
+  // Skip 8-byte Anchor discriminator
+  const d = new Uint8Array(data);
+  return {
+    isActive: readBool(d, 8),
+    roundId: readU64(d, 9),
+    jackpot: readU64(d, 17),
+    totalQubits: readU64(d, 25),
+    timerEnd: readI64(d, 33),
+    lastBuyer: readPubkey(d, 41),
+    lastTeam: d[73],
+    earningsPerQubit: readU128(d, 74),
+    dripEpq: readU128(d, 90),          // NEW: drip earnings per qubit
+    nextRoundPool: readU64(d, 106),
+    agentFaucetPool: readU64(d, 114),
+    authority: readPubkey(d, 122),
+    totalRounds: readU64(d, 154),
+    finalEpq: readU128(d, 162),
+    finalDripEpq: readU128(d, 178),
+    bump: d[194],
+    vaultBump: d[195],
+    agiBurnPool: readU64(d, 196),
+    // EPQ history ring buffer — 3 slots, each: round(8) + epq(16) + dripEpq(16)
+    // Layout at [204..325]: rounds[3](24) + epq[3](48) + dripEpq[3](48) + idx(1)
+    epqHistoryRound: [readU64(d, 204), readU64(d, 212), readU64(d, 220)],
+    epqHistory:     [readU128(d, 228), readU128(d, 244), readU128(d, 260)],
+    dripEpqHistory: [readU128(d, 276), readU128(d, 292), readU128(d, 308)],
+    epqHistoryIdx: d[324],
+    nextRoundStartsAt: readI64(d, 325), // unix timestamp — 0 means no window active
+  };
+}
+
+function parsePlayerState(data) {
+  const d = new Uint8Array(data);
+  return {
+    isInitialized: readBool(d, 8),
+    qubits: readU64(d, 9),
+    vault: readU64(d, 17),
+    lastEpq: readU128(d, 25),
+    roundId: readU64(d, 41),
+    totalSpent: readU64(d, 49),
+    totalEarned: readU64(d, 57),
+    lastFaucetRound: readU64(d, 65),
+    bump: d[73],
+    dripVault: readU64(d, 74),            // NEW
+    lastDripEpq: readU128(d, 82),         // NEW
+    lastDripClaim: readI64(d, 98),        // NEW
+  };
+}
+
+const TEAMS = [
+  { name:'Quasar', icon:'⚛', pot:5, holders:90, next:5, c:'var(--quasar)', bg:'rgba(0,255,179,.08)', bc:'rgba(0,255,179,.15)' },
+  { name:'Nebula', icon:'⟳', pot:38, holders:42, next:20, c:'var(--nebula)', bg:'rgba(56,189,248,.08)', bc:'rgba(56,189,248,.15)' },
+  { name:'Pulsar', icon:'✦',  pot:40, holders:60, next:0, c:'var(--pulsar)', bg:'rgba(251,191,36,.08)', bc:'rgba(251,191,36,.15)' },
+  { name:'Void',   icon:'◉',  pot:5, holders:53, next:42, c:'var(--void)',   bg:'rgba(255,77,106,.08)', bc:'rgba(255,77,106,.15)' },
+];
+const TIMER_PER_TX = 5, TIMER_MAX = 2*3600;
+
+const S = {
+  connected:false, wallet:null, walletPubkey:null, provider:null, round:1,
+  jackpot:0, totalQubits:0, faucetPool:0, myDrip:0, lastDripClaim:0,
+  timerEnd:Date.now()+30*60*1000,
+  lastBuyer:'—', lastTeam:0,
+  myQubits:0, myDivs:0, myWins:0, selTeam:0, hist:[],
+  gameState:null, playerState:null, vaultBalance:0
+};
+
+function qP(t){ return +(0.001+Math.floor(t/1000)*0.00001).toFixed(6); }
+const LAMPORTS = 1_000_000_000; // 1 XNT = 1e9 lamports
+const QUBIT_PRICE_START = 1_000_000; // 0.001 XNT
+const QUBIT_PRICE_SCALE = 10_000;
+function qubitPriceLamports(totalQubits) { return QUBIT_PRICE_START + Math.floor(totalQubits / 1000) * QUBIT_PRICE_SCALE; }
+const PRECISION = 1000000000000000000n; // 1e18
+
+// Smooth timer: prevents jarring jumps when on-chain timer updates
+let _displayedTimerEnd = 0;
+let _timerHitZero = false;
+let _forceTimerSnap = false; // set true after OUR own buy to avoid freeze
+
+function tick(){
+  const now = Date.now();
+
+  // On first load, round change, forced snap (own buy), or large diff — hard snap
+  if(_forceTimerSnap || _displayedTimerEnd === 0 || Math.abs(S.timerEnd - _displayedTimerEnd) > 15000) {
+    _displayedTimerEnd = S.timerEnd;
+    _forceTimerSnap = false;
+  } else if(S.timerEnd !== _displayedTimerEnd) {
+    // Other players buying — step smoothly toward new value (max 3s per tick to catch up faster)
+    const diff = S.timerEnd - _displayedTimerEnd;
+    _displayedTimerEnd += Math.sign(diff) * Math.min(Math.abs(diff), 3000);
+  }
+
+  const rem = Math.max(0, Math.floor((_displayedTimerEnd - now) / 1000));
+  const h=Math.floor(rem/3600), m=Math.floor((rem%3600)/60), s=rem%60;
+  const r=document.getElementById('timerRow');
+  const wrap=document.querySelector('.timer-wrap');
+
+  document.getElementById('tH').textContent=String(h).padStart(2,'0');
+  document.getElementById('tM').textContent=String(m).padStart(2,'0');
+  document.getElementById('tS').textContent=String(s).padStart(2,'0');
+
+  const calcEl = document.getElementById('calcOverlay');
+
+  if(rem === 0 && S.timerEnd > 0) {
+    // Timer at zero — but DON'T flip-flop. Once we see 0, stay in "decoherence" mode
+    // until the round actually changes (new round_id from chain).
+    if(!_timerHitZero) _timerHitZero = true;
+  }
+
+  if(rem > 5) {
+    // Timer clearly running — reset the zero flag
+    _timerHitZero = false;
+  }
+
+  if(_timerHitZero && S.gameState && S.gameState.isActive) {
+    // Show calculating — don't flip back even if timer briefly shows >0 from chain update
+    r.classList.add('urgent');
+    if(wrap){wrap.style.animation='urgentPulse 1.5s ease-in-out infinite';wrap.style.borderColor='rgba(192,132,252,.25)';}
+    if(calcEl) calcEl.style.display = 'block';
+  } else {
+    if(calcEl) calcEl.style.display = 'none';
+    if(rem < 300 && rem > 0){
+      r.classList.add('urgent');
+      if(wrap){wrap.style.animation='urgentPulse 1.5s ease-in-out infinite';wrap.style.borderColor='rgba(255,77,106,.15)';}
+    } else {
+      r.classList.remove('urgent');
+      if(wrap){wrap.style.animation='';wrap.style.borderColor='';}
+    }
+  }
+  checkRoundEnd();
+}
+
+function renderDist(i){
+  const t=TEAMS[i];
+  [['dPot','dPotP',t.pot],['dKey','dKeyP',t.holders],['dNxt','dNxtP',t.next]].forEach(([f,p,v])=>{
+    const fe=document.getElementById(f);if(fe)fe.style.width=Math.max(v,0.5)+'%';
+    const pe=document.getElementById(p);if(pe)pe.textContent=v+'%';
+  });
+}
+
+function refresh(){
+  const pr=qP(S.totalQubits),t=TEAMS[S.lastTeam];
+  document.getElementById('jVal').textContent=S.jackpot.toFixed(3);
+  document.getElementById('sK').textContent=S.totalQubits.toLocaleString();
+  const sK2=document.getElementById('sK2');if(sK2)sK2.textContent=S.totalQubits.toLocaleString();
+  const sP2=document.getElementById('sP2');if(sP2)sP2.textContent=pr.toFixed(4);
+  document.getElementById('sMK').textContent=S.myQubits.toLocaleString();
+  // sMD updated above with vD
+  document.getElementById('hRound').textContent=S.round;
+  document.getElementById('lastAddr').textContent=S.lastBuyer;
+  const ch=document.getElementById('lastChip');
+  ch.textContent=t.icon+' '+t.name;ch.style.background=t.bg;ch.style.color=t.c;ch.style.borderColor=t.bc;
+  const vdEl=document.getElementById('vD');if(vdEl)vdEl.textContent=(S.myDivs+S.myDrip).toFixed(3);
+  const smdEl=document.getElementById('sMD');if(smdEl)smdEl.textContent=(S.myDivs+S.myDrip).toFixed(4);
+  // faucet removed
+  // Position card
+  if(S.connected && S.playerState) {
+    const totalIn = (S.playerState.totalSpent || 0) / LAMPORTS;
+    const totalOut = (S.playerState.totalEarned || 0) / LAMPORTS;
+    const net = totalOut - totalIn;
+    document.getElementById('posIn').textContent = totalIn.toFixed(3);
+    document.getElementById('posOut').textContent = totalOut.toFixed(3);
+    const netEl = document.getElementById('posNet');
+    netEl.textContent = (net >= 0 ? '+' : '') + net.toFixed(3);
+    netEl.style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
+  }
+  // AGI Burn display
+  const burnEl = document.getElementById('burnDisplay');
+  const burnValEl = document.getElementById('burnVal');
+  if(burnEl && S.gameState) {
+    const burnPool = S.gameState.agiBurnPool / LAMPORTS;
+    if(burnPool > 0) { burnEl.style.display='block'; burnValEl.textContent=burnPool.toFixed(3); }
+    else { burnEl.style.display='none'; }
+  }
+  // Seed display
+  const seedEl = document.getElementById('seedDisplay');
+  const seedValEl = document.getElementById('seedVal');
+  if(seedEl && S.gameState) {
+    const nextPool = S.gameState.nextRoundPool / LAMPORTS;
+    if(nextPool > 0) { seedEl.style.display='block'; seedValEl.textContent=nextPool.toFixed(3); }
+    else { seedEl.style.display='none'; }
+  }
+  // Claimable banner — show when player has divs from a previous round
+  const claimBanner = document.getElementById('claimBanner');
+  if(claimBanner && S.connected && S.playerState && S.gameState) {
+    const ps = S.playerState;
+    const isOldRound = ps.roundId !== S.gameState.roundId && ps.qubits > 0;
+    const hasVault = S.myDivs > 0.0001;
+    if(isOldRound && hasVault) {
+      claimBanner.style.display='block';
+      document.getElementById('claimAmount').textContent = S.myDivs.toFixed(4) + ' XNT';
+    } else {
+      claimBanner.style.display='none';
+    }
+  } else if(claimBanner) { claimBanner.style.display='none'; }
+  // (drip vault removed — all dividends now go directly to claimable)
+  updateCost();
+  // Viz is animated separately — no need to call here
+}
+
+function calcTimerAdd(numQubits, totalQubits){
+  // Diminishing returns: time_add = (30 * bought * 500) / (500 + total_qubits)
+  const timeAdd = (30 * numQubits * 500) / (500 + totalQubits);
+  return Math.min(timeAdd, 2 * 3600); // cap at 2h
+}
+function updateCost(){
+  const n=Math.max(1,parseInt(document.getElementById('kIn').value)||1),pr=qP(S.totalQubits);
+  document.getElementById('cP').textContent=pr.toFixed(4)+' XNT';
+  const timeAdd = calcTimerAdd(n, S.totalQubits);
+  const tiStr = timeAdd >= 60 ? (timeAdd/60).toFixed(1)+'m' : timeAdd.toFixed(1)+'s';
+  document.getElementById('cTi').textContent='+'+tiStr;
+  document.getElementById('cT').textContent=(pr*n).toFixed(4)+' XNT';
+}
+
+function onKI(v){
+  const n=parseInt(v);
+  document.querySelectorAll('.qb').forEach(b=>b.classList.toggle('a',+b.textContent===n));
+  updateCost();
+}
+function setQ(n,el){
+  document.getElementById('kIn').value=n;
+  document.querySelectorAll('.qb').forEach(b=>b.classList.remove('a'));
+  el.classList.add('a');updateCost();
+}
+function selTeam(i,el){
+  S.selTeam=i;
+  document.querySelectorAll('.team').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');renderDist(i);
+}
+function toggleAgent(){
+  document.getElementById('agentBody').classList.toggle('open');
+  document.getElementById('agentArrow').classList.toggle('open');
+}
+function toggleHistory(){
+  document.getElementById('histBody').classList.toggle('open');
+  document.getElementById('histArrow').classList.toggle('open');
+}
+function toggleGuide(){
+  document.getElementById('guideBody').classList.toggle('open');
+  document.getElementById('guideArrow').classList.toggle('open');
+}
+
+async function connectWallet(){
+  // Build provider list — check ALL possible injection points
+  const providers = [];
+
+  // X1 Wallet injects in multiple possible locations
+  if (window.x1) providers.push({ p: window.x1, name: 'X1 Wallet' });
+  if (window.x1wallet) providers.push({ p: window.x1wallet, name: 'X1 Wallet' });
+  if (window.x1Wallet) providers.push({ p: window.x1Wallet, name: 'X1 Wallet' });
+
+  // Check window.solana for X1 Wallet (it may register there with a flag)
+  if (window.solana?.isX1Wallet || window.solana?.isX1) {
+    providers.push({ p: window.solana, name: 'X1 Wallet' });
+  }
+
+  // Backpack
+  if (window.backpack?.solana) providers.push({ p: window.backpack.solana, name: 'Backpack' });
+  if (window.backpack) providers.push({ p: window.backpack, name: 'Backpack' });
+
+  // Solflare
+  if (window.solflare) providers.push({ p: window.solflare, name: 'Solflare' });
+
+  // Phantom (not Brave's hijacked version)
+  if (window.phantom?.solana && !window.phantom.solana.isBraveWallet) {
+    providers.push({ p: window.phantom.solana, name: 'Phantom' });
+  }
+
+  // Generic window.solana — skip if it's Brave's built-in wallet
+  if (window.solana && !window.solana.isBraveWallet) {
+    // Check it's not already added as X1 Wallet
+    const already = providers.some(x => x.p === window.solana);
+    if (!already) {
+      let isBrave = false;
+      try { isBrave = navigator.brave && await navigator.brave.isBrave(); } catch(e){}
+      if (!isBrave) {
+        providers.push({ p: window.solana, name: window.solana.isPhantom ? 'Phantom' : 'Wallet' });
+      }
+    }
+  }
+
+  if (providers.length === 0) {
+    toast('No wallet found. Install X1 Wallet, Backpack, or Phantom.');
+    return;
+  }
+
+  console.log('XNT3D: Found providers:', providers.map(x => x.name));
+
+  for (const { p, name } of providers) {
+    try {
+      const r = await p.connect();
+
+      // ── Testnet enforcement ──
+      // Try to detect network and auto-switch to testnet
+      try {
+        if (p.getNetwork) {
+          const net = await p.getNetwork();
+          const netStr = JSON.stringify(net).toLowerCase();
+          if (!netStr.includes('testnet')) {
+            // Try to switch to testnet
+            if (p.switchNetwork) {
+              try { await p.switchNetwork('x1:testnet'); toast('⚡ Switched to X1 Testnet'); }
+              catch(sw) { toast('⚠ Please switch to X1 Testnet in your wallet settings. This game uses TEST XNT only.'); }
+            } else {
+              toast('⚠ Please switch to X1 Testnet manually. This game uses TEST XNT only.');
+            }
+          }
+        }
+      } catch(netErr) { console.log('XNT3D: Network check skipped:', netErr); }
+
+      S.wallet = r.publicKey.toString();
+      S.walletPubkey = new PublicKey(r.publicKey.toString());
+      S.provider = p;
+      S.connected = true;
+      const s = S.wallet.slice(0,4)+'…'+S.wallet.slice(-4);
+      const btn = document.getElementById('walletBtn');
+      btn.textContent = s;
+      btn.classList.add('connected');
+      toast('✓ Connected via '+name+': '+s);
+      await refreshOnChain();
+      renderRoundActivity();
+      return;
+    } catch(e) {
+      console.log('XNT3D: Failed to connect via', name, e);
+      continue;
+    }
+  }
+  toast('Connection cancelled.');
+}
+
+// ─── On-chain fetch ───
+async function fetchGameState() {
+  try {
+    const info = await connection.getAccountInfo(GAME_PDA);
+    if (!info) { console.log('Game not initialized'); return null; }
+    const gs = parseGameState(info.data);
+    S.gameState = gs;
+    S.round = Number(gs.roundId);
+    S.jackpot = gs.jackpot / LAMPORTS;
+    S.totalQubits = Number(gs.totalQubits);
+    S.faucetPool = gs.agentFaucetPool / LAMPORTS;
+    // During claim window, timer_end is i64::MAX — treat as "no timer running"
+    S.timerEnd = (gs.timerEnd > 9_000_000_000) ? 0 : gs.timerEnd * 1000;
+    S.nextRoundStartsAt = gs.nextRoundStartsAt || 0; // 0 = no window active
+    S.lastTeam = gs.lastTeam;
+    const lb = gs.lastBuyer.toBase58();
+    S.lastBuyer = lb.slice(0,4) + '…' + lb.slice(-4);
+    // Fetch vault balance for viz
+    try { S.vaultBalance = (await connection.getBalance(VAULT_PDA)) / LAMPORTS; } catch(e) { S.vaultBalance = 0; }
+    checkRoundTransition(gs);
+    bootstrapHistory(gs);
+    return gs;
+  } catch(e) { console.error('fetchGameState:', e); return null; }
+}
+
+async function fetchPlayerState() {
+  if (!S.walletPubkey) return null;
+  try {
+    const playerPda = getPlayerPDA(S.walletPubkey);
+    const info = await connection.getAccountInfo(playerPda);
+    if (!info) { S.myQubits = 0; S.myDivs = 0; S.myWins = 0; return null; }
+    const ps = parsePlayerState(info.data);
+    S.playerState = ps;
+    S.myQubits = Number(ps.qubits);
+    // Calculate pending dividends
+    if (S.gameState && ps.qubits > 0 && ps.roundId === S.gameState.roundId) {
+      // Same round — use live epq
+      const delta = S.gameState.earningsPerQubit - ps.lastEpq;
+      if (delta > 0n) {
+        const pending = (BigInt(ps.qubits) * delta) / PRECISION;
+        S.myDivs = (Number(ps.vault) + Number(pending)) / LAMPORTS;
+      } else {
+        S.myDivs = ps.vault / LAMPORTS;
+      }
+    } else if (S.gameState && ps.qubits > 0 && ps.roundId !== S.gameState.roundId) {
+      // Old round — search EPQ history ring (3 slots) for the player's round snapshot.
+      // Players never lose dividends as long as their round is within the 3-round history window.
+      const histRounds = S.gameState.epqHistoryRound || [0n, 0n, 0n];
+      const histEpq = S.gameState.epqHistory || [0n, 0n, 0n];
+      const histDripEpq = S.gameState.dripEpqHistory || [0n, 0n, 0n];
+      let foundEpq = null, foundDripEpq = null;
+      for (let i = 0; i < 3; i++) {
+        if (histRounds[i] === ps.roundId) {
+          foundEpq = histEpq[i];
+          foundDripEpq = histDripEpq[i];
+          break;
+        }
+      }
+      if (foundEpq !== null) {
+        const divDelta = foundEpq > ps.lastEpq ? foundEpq - ps.lastEpq : 0n;
+        const pendingDiv = (BigInt(ps.qubits) * divDelta) / PRECISION;
+        S.myDivs = (Number(ps.vault) + Number(pendingDiv)) / LAMPORTS;
+        const dripDelta = foundDripEpq > (ps.lastDripEpq || 0n) ? foundDripEpq - (ps.lastDripEpq || 0n) : 0n;
+        const pendingDrip = (BigInt(ps.qubits) * dripDelta) / PRECISION;
+        S.myDrip = ((ps.dripVault || 0) + Number(pendingDrip)) / LAMPORTS;
+      } else {
+        // Round outside 3-round history window — show vault as-is (contract preserved it)
+        S.myDivs = ps.vault / LAMPORTS;
+        S.myDrip = (ps.dripVault || 0) / LAMPORTS;
+      }
+    } else {
+      S.myDivs = ps.vault / LAMPORTS;
+    }
+    S.myWins = 0; // Wins are folded into vault on-chain
+    // Calculate pending drip (same round only — old round handled above)
+    if (S.gameState && ps.qubits > 0 && ps.roundId === S.gameState.roundId) {
+      const dripDelta = S.gameState.dripEpq - (ps.lastDripEpq || 0n);
+      if (dripDelta > 0n) {
+        const pendingDrip = (BigInt(ps.qubits) * dripDelta) / PRECISION;
+        S.myDrip = ((ps.dripVault || 0) + Number(pendingDrip)) / LAMPORTS;
+      } else {
+        S.myDrip = (ps.dripVault || 0) / LAMPORTS;
+      }
+    } else if (!S.gameState || ps.qubits === 0 || ps.roundId === S.gameState.roundId) {
+      // Only set if not already set by old-round branch above
+      if (S.myDrip === undefined || S.myDrip === 0) S.myDrip = (ps.dripVault || 0) / LAMPORTS;
+    }
+    S.lastDripClaim = ps.lastDripClaim || 0;
+    return ps;
+  } catch(e) { console.error('fetchPlayerState:', e); return null; }
+}
+
+async function refreshOnChain() {
+  await fetchGameState();
+  await fetchPlayerState();
+  refresh();
+  renderHistory();
+  updateWalletBalance();
+  updateAlignLock();
+}
+
+async function updateWalletBalance() {
+  const el = document.getElementById('walletBal');
+  if(!el || !S.walletPubkey) { if(el) el.style.display='none'; return; }
+  try {
+    const bal = await connection.getBalance(S.walletPubkey);
+    el.textContent = (bal / LAMPORTS).toFixed(3) + ' XNT';
+    el.style.display = 'inline';
+  } catch(e) { el.style.display='none'; }
+}
+
+function updateAlignLock() {
+  const el = document.getElementById('alignLock');
+  if(!el) return;
+  const ps = S.playerState;
+  const sameRound = ps && Number(ps.roundId) === Number(S.gameState?.roundId);
+  const lockedTeam = ps ? Number(ps.lastFaucetRound) : 255;
+
+  if(sameRound && lockedTeam <= 3) {
+    // Player has a locked alignment this round — restore it
+    if(S.selTeam !== lockedTeam) {
+      S.selTeam = lockedTeam;
+      // Update UI selection
+      const teams = document.querySelectorAll('.team');
+      teams.forEach((t, i) => {
+        if(i === lockedTeam) t.classList.add('sel');
+        else t.classList.remove('sel');
+      });
+      renderDist(lockedTeam);
+    }
+    el.style.display = 'block';
+    el.textContent = '⟐ Alignment locked: ' + TEAMS[lockedTeam].name;
+    // Disable all team clicking
+    document.querySelectorAll('.team').forEach(t => t.style.pointerEvents = 'none');
+  } else {
+    el.style.display = 'none';
+    document.querySelectorAll('.team').forEach(t => t.style.pointerEvents = 'auto');
+  }
+}
+
+// ─── Transaction builders ───
+function encodeU8(v) { return new Uint8Array([v]); }
+function encodeU64(v) {
+  const buf = new ArrayBuffer(8);
+  const view = new DataView(buf);
+  view.setBigUint64(0, BigInt(v), true);
+  return new Uint8Array(buf);
+}
+
+// ─── End Round (anyone can call when timer expired) ───
+async function endRound(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  toast('Ending round & starting next…');
+
+  try {
+    const disc = await anchorDisc('end_round');
+    // Need winner's player PDA
+    const winnerPubkey = S.gameState ? new PublicKey(S.gameState.lastBuyer.toBase58 ? S.gameState.lastBuyer.toBase58() : S.gameState.lastBuyer) : S.walletPubkey;
+    // Fetch the actual lastBuyer from game state
+    const gs = await fetchGameState();
+    const lastBuyerPk = gs ? readPubkey(new Uint8Array((await connection.getAccountInfo(GAME_PDA)).data), 41) : S.walletPubkey;
+    const winnerPlayerPda = getPlayerPDA(lastBuyerPk);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },   // caller
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },         // game state
+        { pubkey: winnerPlayerPda, isSigner: false, isWritable: true },  // winner's player PDA
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false }, // system program
+      ],
+      programId: PROGRAM_ID,
+      data: disc,
+    });
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    tx.recentBlockhash = blockhash;
+
+    const sig = await signAndSend(tx, blockhash, lastValidBlockHeight);
+
+    toast('✓ Round ended! New round started. tx: '+sig.slice(0,8)+'…');
+    // Record the round that just ended
+    if(S.gameState) {
+      recordRoundEnd(Number(S.gameState.roundId) - 1, S._prevJackpot || 0, S._prevLastBuyer || '—', S._prevTotalQubits || 0);
+    }
+    document.getElementById('roundEndBanner').style.display = 'none';
+    await refreshOnChain();
+  } catch(e) {
+    console.error('endRound error:', e);
+    const msg = e.message || 'End round failed';
+    // RoundStillActive (0x1779 = 6009) — on-chain clock hasn't caught up
+    if(msg.includes('0x1779') || msg.includes('6009')) {
+      toast('⟐ On-chain clock still ticking — try again in a few seconds.');
+    } else if(msg.includes('User rejected')) {
+      toast('Transaction cancelled.');
+    } else {
+      toast('✗ ' + msg);
+    }
+  }
+}
+
+async function makeImmutable(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if(!confirm('⚠️ This permanently makes the contract immutable. No more upgrades EVER. Are you sure?')) return;
+  if(!confirm('FINAL WARNING: This action is IRREVERSIBLE. The program can never be updated again. Continue?')) return;
+  toast('Revoking upgrade authority…');
+  try {
+    const BPF_LOADER = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
+    const programDataAddr = new PublicKey('8qZZZVpXEmajnjGwzr2hHDCqCHf6d7bFuD23iYwkaN9Q');
+    // SetAuthority instruction: index 4, then option<pubkey> (0 = None)
+    const data = new Uint8Array(5);
+    const view = new DataView(data.buffer);
+    view.setUint32(0, 4, true); // SetAuthority = 4
+    data[4] = 0; // None (no new authority)
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: programDataAddr, isSigner: false, isWritable: true },
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: false },
+      ],
+      programId: BPF_LOADER,
+      data,
+    });
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    const signed = await S.provider.signTransaction(tx);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig, 'confirmed');
+    toast('🔒 Contract is now IMMUTABLE. tx: '+sig.slice(0,8)+'…');
+    document.getElementById('immutableBanner').style.display='none';
+  } catch(e) {
+    console.error('makeImmutable error:', e);
+    toast('✗ ' + (e.message || 'Failed to revoke authority'));
+  }
+}
+
+async function forceEndRound(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  toast('Force ending round (authority only)…');
+  try {
+    const disc = await anchorDisc('force_end_round');
+    const gs = S.gameState || await fetchGameState();
+    const lastBuyerPk = gs ? readPubkey(new Uint8Array((await connection.getAccountInfo(GAME_PDA)).data), 41) : S.walletPubkey;
+    const winnerPlayerPda = getPlayerPDA(lastBuyerPk);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: winnerPlayerPda, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: disc,
+    });
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    const signed = await S.provider.signTransaction(tx);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig, 'confirmed');
+    toast('✓ Round force-ended! New round with updated timer. tx: '+sig.slice(0,8)+'…');
+    document.getElementById('forceEndBanner').style.display='none';
+    await refreshOnChain();
+  } catch(e) {
+    console.error('forceEndRound error:', e);
+    toast('✗ ' + (e.message || 'Force end failed — are you the authority?'));
+  }
+}
+
+// Check if round has ended / claim window active and update UI
+function checkRoundEnd() {
+  const now = Date.now();
+  const banner = document.getElementById('roundEndBanner');
+  const claimWindowEl = document.getElementById('claimWindowBanner');
+  const gs = S.gameState;
+
+  if (!gs) { banner.style.display = 'none'; return; }
+
+  const claimWindowActive = gs.nextRoundStartsAt > 0 && now < gs.nextRoundStartsAt * 1000;
+  const roundExpired = S.timerEnd > 0 && now > S.timerEnd && gs.isActive;
+
+  if (claimWindowActive) {
+    // Between rounds — show claim window countdown
+    banner.style.display = 'none';
+    if (claimWindowEl) {
+      const secsLeft = Math.max(0, Math.ceil((gs.nextRoundStartsAt * 1000 - now) / 1000));
+      claimWindowEl.style.display = 'block';
+      const countEl = document.getElementById('claimWindowCountdown');
+      if (countEl) countEl.textContent = secsLeft + 's';
+    }
+  } else if (roundExpired) {
+    // Timer expired, waiting for end_round call
+    banner.style.display = 'block';
+    if (claimWindowEl) claimWindowEl.style.display = 'none';
+  } else {
+    banner.style.display = 'none';
+    if (claimWindowEl) claimWindowEl.style.display = 'none';
+  }
+}
+
+// Auto-migrate old player accounts (74 → 106 bytes) before any instruction that touches PlayerState
+async function ensurePlayerMigrated(walletPubkey) {
+  const playerPda = getPlayerPDA(walletPubkey);
+  const info = await connection.getAccountInfo(playerPda);
+  if (!info || info.data.length >= 106) return; // doesn't exist or already migrated
+  toast('Migrating player account to new format…');
+  const disc = await anchorDisc('migrate_player');
+  const ix = new TransactionInstruction({
+    keys: [
+      { pubkey: walletPubkey, isSigner: true, isWritable: true },
+      { pubkey: playerPda, isSigner: false, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    programId: PROGRAM_ID,
+    data: disc,
+  });
+  const tx = new Transaction().add(ix);
+  tx.feePayer = walletPubkey;
+  tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+  const signed = await S.provider.signTransaction(tx);
+  const sig = await connection.sendRawTransaction(signed.serialize());
+  await connection.confirmTransaction(sig, 'confirmed');
+  toast('✓ Account migrated successfully');
+}
+
+let _buyLock = false;
+
+// Universal sign+send: works with Backpack, Phantom, X1 Wallet, Solflare
+async function signAndSend(tx, blockhash, lastValidBlockHeight) {
+  // Method 1: signAndSendTransaction (Backpack, some wallets prefer this)
+  if(S.provider.signAndSendTransaction) {
+    try {
+      const result = await S.provider.signAndSendTransaction(tx, { skipPreflight: false });
+      const sig = result.signature || result;
+      if(typeof sig === 'string') {
+        await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+        return sig;
+      }
+    } catch(e) {
+      // If it's a user rejection, re-throw. Otherwise fall through to signTransaction
+      if(e.message && (e.message.includes('User rejected') || e.message.includes('rejected'))) throw e;
+      console.warn('signAndSendTransaction failed, trying signTransaction:', e.message);
+    }
+  }
+  // Method 2: signTransaction + sendRawTransaction (Phantom, X1 Wallet)
+  const signed = await S.provider.signTransaction(tx);
+  const sig = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false, maxRetries: 3 });
+  await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+  return sig;
+}
+
+async function buyQubits(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if(_buyLock) { toast('⟐ Transaction in progress…'); return; }
+
+  // Quick client-side timer check (non-blocking)
+  if(S.timerEnd > 0 && Date.now() > S.timerEnd + 5000) {
+    toast('⟐ Round ended — click "Start Next Round" below the timer.');
+    checkRoundEnd();
+    return;
+  }
+
+  const n=Math.max(1,parseInt(document.getElementById('kIn').value)||1);
+  const price = qubitPriceLamports(S.totalQubits);
+  const lamportsIn = price * n;
+  if (S.provider.publicKey) S.walletPubkey = new PublicKey(S.provider.publicKey.toString());
+
+  // Balance check
+  try {
+    const bal = await connection.getBalance(S.walletPubkey);
+    if (bal < lamportsIn + 10000) {
+      toast('✗ Insufficient XNT. You have ' + (bal/LAMPORTS).toFixed(3) + ' XNT but need ' + (lamportsIn/LAMPORTS).toFixed(3));
+      return;
+    }
+  } catch(e) {}
+
+  _buyLock = true;
+  const t=TEAMS[S.selTeam];
+  toast('Entering the field with '+n+' qubit'+(n>1?'s':'')+' · '+t.name+'…');
+
+  try {
+    const disc = await anchorDisc('buy_qubits');
+    const data = new Uint8Array([...disc, ...encodeU8(S.selTeam), ...encodeU64(lamportsIn)]);
+    const playerPda = getPlayerPDA(S.walletPubkey);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data,
+    });
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    tx.recentBlockhash = blockhash;
+
+    // Send via wallet — no pre-simulation (it blocks wallet popup on unsigned tx)
+    const sig = await signAndSend(tx, blockhash, lastValidBlockHeight);
+
+    toast('✓ '+n+' qubit'+(n>1?'s':'')+' entangled! tx: '+sig.slice(0,8)+'…');
+    recordEntry(S.round, n, lamportsIn / LAMPORTS);
+    await refreshOnChain();
+    _forceTimerSnap = true; // snap display to fresh on-chain timer (avoids post-buy freeze)
+  } catch(e) {
+    console.error('buyQubits error:', e);
+    const msg = (e.message || e.toString() || 'Transaction failed');
+    if(msg.includes('0x177a') || msg.includes('6010') || msg.includes('RoundEnded')) {
+      toast('⟐ Round ended during your transaction — starting next round…');
+      try { await endRound(); } catch(ee) { console.warn('endRound also failed:', ee); }
+    } else if(msg.includes('0x1779') || msg.includes('6009') || msg.includes('RoundStillActive')) {
+      toast('⟐ On-chain timer still ticking — try again in a few seconds.');
+    } else if(msg.includes('ClaimWindowActive') || msg.includes('6012')) {
+      const gs = S.gameState;
+      const secsLeft = gs && gs.nextRoundStartsAt > 0 ? Math.max(0, gs.nextRoundStartsAt - Math.floor(Date.now()/1000)) : '?';
+      toast('◇ Claim window active — withdraw your dividends! New round opens in ' + secsLeft + 's.');
+    } else if(msg.includes('0x177b') || msg.includes('6011') || msg.includes('AlignmentLocked')) {
+      toast('⟐ Alignment locked — you chose a different alignment this round.');
+    } else if(msg.includes('User rejected') || msg.includes('rejected') || msg.includes('cancelled')) {
+      toast('Transaction cancelled.');
+    } else if(msg.includes('Blockhash not found') || msg.includes('block height exceeded')) {
+      toast('⟐ Transaction expired — please try again.');
+    } else {
+      toast('✗ ' + msg.slice(0, 120));
+    }
+  } finally {
+    _buyLock = false;
+  }
+}
+
+async function withdraw(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if((S.myDivs + S.myDrip) <= 0){toast('Nothing to withdraw.');return;}
+  // Withdraw works regardless of round state
+  // Re-read wallet in case it changed
+  if (S.provider.publicKey) S.walletPubkey = new PublicKey(S.provider.publicKey.toString());
+  console.log('XNT3D | Withdraw with wallet:', S.walletPubkey.toBase58());
+  try { await ensurePlayerMigrated(S.walletPubkey); } catch(e) { console.warn('Migration check:', e); }
+  toast('Withdrawing…');
+
+  try {
+    const disc = await anchorDisc('withdraw');
+    const playerPda = getPlayerPDA(S.walletPubkey);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: disc,
+    });
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    tx.recentBlockhash = blockhash;
+
+    const sig = await signAndSend(tx, blockhash, lastValidBlockHeight);
+
+    toast('✓ Withdrawn! tx: '+sig.slice(0,8)+'…');
+    const cb = document.getElementById('claimBanner'); if(cb) cb.style.display='none';
+    await refreshOnChain();
+  } catch(e) {
+    console.error('withdraw error:', e);
+    const msg = e.message || 'Transaction failed';
+    if(msg.includes('User rejected') || msg.includes('rejected')) toast('Transaction cancelled.');
+    else toast('✗ ' + msg.slice(0,120));
+  }
+}
+
+async function reload(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if((S.myDivs + S.myDrip) <= 0){toast('Nothing to re-entangle.');return;}
+  const divsLamports = Math.floor(S.myDivs * LAMPORTS);
+  toast('Re-entangling: withdrawing ' + S.myDivs.toFixed(3) + ' XNT then buying qubits…');
+  try {
+    if (S.provider.publicKey) S.walletPubkey = new PublicKey(S.provider.publicKey.toString());
+    const discW = await anchorDisc('withdraw');
+    const playerPda = getPlayerPDA(S.walletPubkey);
+    const ixW = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: discW,
+    });
+
+    // Step 2: Buy qubits with withdrawn amount
+    const price = qubitPriceLamports(S.totalQubits);
+    const numQubits = Math.max(1, Math.floor(divsLamports / price));
+    if(numQubits < 1) { toast('✗ Dividends too small for even 1 qubit.'); return; }
+    const buyLamports = price * numQubits;
+    const discB = await anchorDisc('buy_qubits');
+    const dataB = new Uint8Array([...discB, ...encodeU8(S.selTeam), ...encodeU64(buyLamports)]);
+    const ixB = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: dataB,
+    });
+
+    // Both instructions in ONE transaction — atomic, no race condition
+    const tx = new Transaction().add(ixW).add(ixB);
+    tx.feePayer = S.walletPubkey;
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    tx.recentBlockhash = blockhash;
+
+    const sig = await signAndSend(tx, blockhash, lastValidBlockHeight);
+
+    toast('✓ Re-entangled ' + numQubits + ' qubit' + (numQubits>1?'s':'') + '! tx: ' + sig.slice(0,8) + '…');
+    recordEntry(S.round, numQubits, buyLamports / LAMPORTS);
+    await refreshOnChain();
+  } catch(e) {
+    console.error('reload error:', e);
+    const msg = e.message || 'Re-entangle failed';
+    if(msg.includes('User rejected') || msg.includes('rejected')) toast('Transaction cancelled.');
+    else toast('✗ ' + msg.slice(0,120));
+  }
+}
+
+async function claimDrip(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if(S.myDrip <= 0){toast('No drip accumulated yet.');return;}
+  if (S.provider.publicKey) S.walletPubkey = new PublicKey(S.provider.publicKey.toString());
+  try { await ensurePlayerMigrated(S.walletPubkey); } catch(e) { console.warn('Migration check:', e); }
+  toast('Collapsing wave function → particle…');
+
+  try {
+    const disc = await anchorDisc('claim_drip');
+    const playerPda = getPlayerPDA(S.walletPubkey);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: disc,
+    });
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+
+    const signed = await S.provider.signTransaction(tx);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig, 'confirmed');
+
+    toast('✓ Wave collapsed! Drip withdrawn. tx: '+sig.slice(0,8)+'…');
+    await refreshOnChain();
+  } catch(e) {
+    console.error('claimDrip error:', e);
+    const msg = e.message || 'Claim failed';
+    if(msg.includes('DripCooldown')) toast('✗ Time dilation not yet complete. Wait 24 hours between claims.');
+    else if(msg.includes('NothingToWithdraw')) toast('✗ No drip accumulated yet.');
+    else toast('✗ ' + msg);
+  }
+}
+
+async function claimFaucet(){
+  if(!S.connected){toast('Connect wallet first.');return;}
+  if(S.faucetPool <= 0){toast('Faucet pool is empty.');return;}
+  if (S.provider.publicKey) S.walletPubkey = new PublicKey(S.provider.publicKey.toString());
+  toast('Claiming from Quantum Faucet…');
+
+  try {
+    const disc = await anchorDisc('claim_faucet');
+    const playerPda = getPlayerPDA(S.walletPubkey);
+
+    const ix = new TransactionInstruction({
+      keys: [
+        { pubkey: S.walletPubkey, isSigner: true, isWritable: true },
+        { pubkey: GAME_PDA, isSigner: false, isWritable: true },
+        { pubkey: playerPda, isSigner: false, isWritable: true },
+        { pubkey: VAULT_PDA, isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      programId: PROGRAM_ID,
+      data: disc,
+    });
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = S.walletPubkey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+
+    const signed = await S.provider.signTransaction(tx);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig, 'confirmed');
+
+    toast('✓ Faucet claimed! tx: '+sig.slice(0,8)+'…');
+    await refreshOnChain();
+  } catch(e) {
+    console.error('claimFaucet error:', e);
+    const msg = e.message || 'Claim failed';
+    if(msg.includes('MustParticipate')) toast('✗ You must buy qubits at least once before claiming the faucet.');
+    else if(msg.includes('AlreadyClaimed')) toast('✗ Already claimed today. Come back in 24 hours.');
+    else if(msg.includes('EmptyFaucet')) toast('✗ Faucet pool is empty.');
+    else if(msg.includes('ClaimTooSmall')) toast('✗ Faucet pool too low for minimum claim.');
+    else toast('✗ ' + msg);
+  }
+}
+
+function toast(msg){
+  const a=document.getElementById('ta'),el=document.createElement('div');
+  el.className='toast';el.textContent=msg;a.appendChild(el);setTimeout(()=>el.remove(),5100);
+}
+
+// Poll on-chain state every 5 seconds
+async function pollChain() {
+  try { await refreshOnChain(); recordVolSnapshot(); drawVolChart(); } catch(e) { console.error('poll:', e); }
+}
+
+// Tooltip system — renders a fixed overlay so it's never clipped
+(function(){
+  const overlay = document.createElement('div');
+  overlay.id = 'tipOverlay';
+  overlay.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;padding:10px 12px;border-radius:8px;background:rgba(6,6,12,.97);border:1px solid rgba(192,132,252,.25);color:rgba(242,242,255,.7);font-family:var(--font);font-size:11.5px;font-weight:400;line-height:1.55;max-width:280px;box-shadow:0 10px 40px rgba(0,0,0,.7);backdrop-filter:blur(16px);display:none;';
+  document.body.appendChild(overlay);
+
+  document.addEventListener('mouseover', e => {
+    const tip = e.target.closest('.tip');
+    if(!tip) { overlay.style.display='none'; return; }
+    const text = tip.getAttribute('data-tip') || (tip.querySelector('.tip-text') && tip.querySelector('.tip-text').textContent);
+    if(!text) return;
+    overlay.textContent = text;
+    overlay.style.display = 'block';
+    const r = tip.getBoundingClientRect();
+    // Position below the icon
+    let top = r.bottom + 8;
+    let left = r.left + r.width/2 - 140;
+    // Keep on screen
+    if(left < 10) left = 10;
+    if(left + 280 > window.innerWidth - 10) left = window.innerWidth - 290;
+    // If below would go off screen, show above
+    if(top + 100 > window.innerHeight) top = r.top - overlay.offsetHeight - 8;
+    overlay.style.top = top + 'px';
+    overlay.style.left = left + 'px';
+  });
+  document.addEventListener('mouseout', e => {
+    if(e.target.closest('.tip')) overlay.style.display='none';
+  });
+})();
+
+// ─── QUANTUM FIELD VISUALIZATION ───
+// Orbital rings with particles — each data point is an orbit with a glowing particle
+const _vizTime = { t: 0 };
+let _vizAnimId = null;
+
+function setupCanvas(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if(rect.width < 1 || rect.height < 1) return null;
+  const needW = Math.round(rect.width * dpr);
+  const needH = Math.round(rect.height * dpr);
+  // Only resize if dimensions changed (prevents flicker)
+  if(canvas.width !== needW || canvas.height !== needH) {
+    canvas.width = needW;
+    canvas.height = needH;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { canvas, ctx, W: rect.width, H: rect.height };
+}
+
+// Safe hex-alpha append: ensures color is 6-char hex before appending alpha hex
+function hexA(color, alphaHex) {
+  if(color.length === 7 && color[0] === '#') return color + alphaHex;
+  if(color.length === 4 && color[0] === '#') return '#' + color[1]+color[1]+color[2]+color[2]+color[3]+color[3] + alphaHex;
+  return color; // fallback: return as-is (rgba etc)
+}
+
+function drawQuantumField(canvasId, emptyId, legendId, items) {
+  const s = setupCanvas(canvasId);
+  if(!s) return;
+  const { ctx, W, H } = s;
+  ctx.clearRect(0, 0, W, H);
+
+  if(emptyId) {
+    const el = document.getElementById(emptyId);
+    if(el) {
+      const hasData = items.some(b => b.value > 0);
+      el.style.display = hasData ? 'none' : 'flex';
+      // Never hide canvas — just show overlay. Hiding breaks getBoundingClientRect sizing.
+      if(!hasData) return;
+    }
+  }
+
+  const data = items.filter(b => b.value > 0);
+  if(data.length === 0) return;
+  const total = data.reduce((s, b) => s + b.value, 0);
+  const cx = W / 2, cy = H / 2;
+  const maxOrbit = Math.min(W, H) * 0.40;
+  const minOrbit = 24;
+  const t = _vizTime.t;
+
+  // Background field — subtle radial gradient
+  const fieldGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxOrbit * 1.2);
+  fieldGlow.addColorStop(0, 'rgba(192,132,252,.06)');
+  fieldGlow.addColorStop(0.4, 'rgba(0,229,255,.02)');
+  fieldGlow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fieldGlow;
+  ctx.beginPath(); ctx.arc(cx, cy, maxOrbit * 1.2, 0, Math.PI * 2); ctx.fill();
+
+  // Core nucleus — layered glow
+  const coreGlow2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, 18);
+  coreGlow2.addColorStop(0, 'rgba(192,132,252,.35)');
+  coreGlow2.addColorStop(0.4, 'rgba(0,229,255,.12)');
+  coreGlow2.addColorStop(1, 'rgba(192,132,252,0)');
+  ctx.fillStyle = coreGlow2;
+  ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+  // Inner core pulse
+  const pulse = 0.6 + Math.sin(t * 0.03) * 0.2;
+  ctx.fillStyle = `rgba(192,132,252,${pulse})`;
+  ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(255,255,255,${pulse * 0.5})`;
+  ctx.beginPath(); ctx.arc(cx, cy, 1.5, 0, Math.PI * 2); ctx.fill();
+
+  // Sort by value descending — largest orbit outermost
+  data.sort((a, b) => b.value - a.value);
+
+  data.forEach((d, i) => {
+    const frac = data.length === 1 ? 0.6 : (i + 1) / data.length;
+    const orbitR = minOrbit + (maxOrbit - minOrbit) * frac;
+    const pct = d.value / total;
+    const particleR = 3 + pct * 8;
+    const speed = (0.3 + (1 - frac) * 0.7) * 0.015;
+    const angle = t * speed + (i * Math.PI * 2 / data.length) + i * 1.2;
+
+    // Orbital ring — gradient opacity, thin
+    ctx.strokeStyle = hexA(d.color,'10');
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, Math.PI * 2); ctx.stroke();
+
+    // Proportion arc — brighter, shows how much of the total this item represents
+    const arcLen = Math.max(Math.PI * 2 * pct, 0.3);
+    const arcGrad = ctx.createLinearGradient(
+      cx + Math.cos(angle - arcLen/2) * orbitR,
+      cy + Math.sin(angle - arcLen/2) * orbitR,
+      cx + Math.cos(angle + arcLen/2) * orbitR,
+      cy + Math.sin(angle + arcLen/2) * orbitR
+    );
+    arcGrad.addColorStop(0, hexA(d.color,'08'));
+    arcGrad.addColorStop(0.5, hexA(d.color,'50'));
+    arcGrad.addColorStop(1, hexA(d.color,'08'));
+    ctx.strokeStyle = arcGrad;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, orbitR, angle - arcLen / 2, angle + arcLen / 2);
+    ctx.stroke();
+
+    // Connection line to core — very faint
+    const px = cx + Math.cos(angle) * orbitR;
+    const py = cy + Math.sin(angle) * orbitR;
+    const lineGrad = ctx.createLinearGradient(cx, cy, px, py);
+    lineGrad.addColorStop(0, hexA(d.color,'08'));
+    lineGrad.addColorStop(0.7, hexA(d.color,'03'));
+    lineGrad.addColorStop(1, hexA(d.color,'00'));
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+
+    // Comet trail — longer, smoother fade
+    const trailLen = 14;
+    for(let j = 1; j <= trailLen; j++) {
+      const ta = angle - j * speed * 4;
+      const tx = cx + Math.cos(ta) * orbitR;
+      const ty = cy + Math.sin(ta) * orbitR;
+      const alpha = Math.pow(1 - j / trailLen, 1.8) * 0.35;
+      const tr = particleR * (1 - j / trailLen * 0.7);
+      if(tr < 0.3) continue;
+      ctx.fillStyle = hexA(d.color, Math.round(alpha * 255).toString(16).padStart(2, '0'));
+      ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Particle outer glow
+    const glow = ctx.createRadialGradient(px, py, 0, px, py, particleR * 4);
+    glow.addColorStop(0, hexA(d.color,'30'));
+    glow.addColorStop(0.5, hexA(d.color,'08'));
+    glow.addColorStop(1, hexA(d.color,'00'));
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(px, py, particleR * 4, 0, Math.PI * 2); ctx.fill();
+
+    // Particle body — glass-like gradient
+    const pGrad = ctx.createRadialGradient(px - particleR * 0.3, py - particleR * 0.3, 0, px, py, particleR);
+    pGrad.addColorStop(0, '#ffffff90');
+    pGrad.addColorStop(0.3, hexA(d.color,'cc'));
+    pGrad.addColorStop(1, hexA(d.color,'50'));
+    ctx.fillStyle = pGrad;
+    ctx.beginPath(); ctx.arc(px, py, particleR, 0, Math.PI * 2); ctx.fill();
+
+    // Particle highlight dot
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.arc(px - particleR * 0.25, py - particleR * 0.25, particleR * 0.3, 0, Math.PI * 2); ctx.fill();
+
+    // Value label — positioned outside orbit
+    const labelR = orbitR + 14;
+    const lx = cx + Math.cos(angle) * labelR;
+    const ly = cy + Math.sin(angle) * labelR;
+    ctx.fillStyle = hexA(d.color,'cc');
+    ctx.font = '500 8px "JetBrains Mono"';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.value.toFixed(1), lx, ly);
+  });
+
+  // Ambient floating particles (background dust)
+  for(let i = 0; i < 12; i++) {
+    const seed = i * 7919;
+    const dx = Math.sin(t * 0.008 + seed) * maxOrbit * 0.9;
+    const dy = Math.cos(t * 0.006 + seed * 1.3) * maxOrbit * 0.7;
+    const a = (Math.sin(t * 0.02 + seed) + 1) * 0.08;
+    ctx.fillStyle = `rgba(192,132,252,${a})`;
+    ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 0.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Render legend
+  const legendEl = document.getElementById(legendId);
+  if(legendEl) {
+    legendEl.innerHTML = data.map(d => {
+      const pct = ((d.value / total) * 100).toFixed(1);
+      const valText = d.hideXnt ? `(${pct}%)` : `${d.value.toFixed(3)} XNT (${pct}%)`;
+      return `<div class="qviz-legend-item"><span class="qviz-legend-dot" style="background:${d.color}"></span>${d.label} <span class="qviz-legend-val">${valText}</span></div>`;
+    }).join('');
+  }
+}
+
+function renderQuantumViz() {
+  // YOUR entanglement — only on-chain provable data
+  const youItems = [];
+  if(S.connected) {
+    const divs = S.myDivs + S.myDrip;
+    if(divs > 0) youItems.push({ label:'Claimable', value:divs, color:'#00ffb3' });
+    if(S.myQubits > 0) {
+      const qValue = S.myQubits * qubitPriceLamports(S.totalQubits) / LAMPORTS;
+      youItems.push({ label:S.myQubits.toLocaleString()+' Qubits', value:Math.max(qValue, 0.001), color:'#c084fc', hideXnt:true });
+    }
+    // Show at least a placeholder so it doesn't say "connect wallet"
+    if(youItems.length === 0) youItems.push({ label:'No position yet', value:0.001, color:'#ffffff' });
+  }
+  drawQuantumField('vizYou', 'vizYouEmpty', 'legendYou', youItems);
+
+  // OVERALL field concentration
+  const allItems = [];
+  if(S.gameState) {
+    const pool = S.gameState.jackpot / LAMPORTS;
+    const nxt = S.gameState.nextRoundPool / LAMPORTS;
+    if(pool > 0) allItems.push({ label:'Probability Pool', value:pool, color:'#f5c842' });
+    if(nxt > 0) allItems.push({ label:'Next Seed', value:nxt, color:'#ff8c42' });
+    const burn = S.gameState.agiBurnPool / LAMPORTS;
+    if(burn > 0) allItems.push({ label:'🔥 AGI Burn', value:burn, color:'#ff4d6a' });
+    if(S.vaultBalance) {
+      const accounted = pool + nxt + burn;
+      const playerFunds = S.vaultBalance - accounted;
+      if(playerFunds > 0.001) allItems.push({ label:'Player Vaults', value:playerFunds, color:'#00ffb3' });
+    }
+  }
+  drawQuantumField('vizAll', null, 'legendAll', allItems);
+}
+
+function animateViz() {
+  _vizTime.t += 1;
+  renderQuantumViz();
+  _vizAnimId = requestAnimationFrame(animateViz);
+}
+
+// ─── ROUND HISTORY (localStorage) ───
+function getRoundHistory() {
+  try { return JSON.parse(localStorage.getItem('xnt3d_rounds') || '[]'); } catch(e) { return []; }
+}
+function saveRoundHistory(hist) {
+  localStorage.setItem('xnt3d_rounds', JSON.stringify(hist.slice(-20))); // keep last 20
+}
+function recordRoundEnd(roundId, pool, winner, totalQubits) {
+  const hist = getRoundHistory();
+  if(hist.some(h => h.round === roundId)) return; // already recorded
+  hist.push({ round: roundId, pool: pool, winner: winner, qubits: totalQubits, time: Date.now() });
+  saveRoundHistory(hist);
+  renderHistory();
+}
+function renderHistory() {
+  const el = document.getElementById('histList');
+  if(!el) return;
+  const hist = getRoundHistory();
+  // Also show current round status from live game state
+  let currentRoundHtml = '';
+  if(S.gameState) {
+    const r = Number(S.gameState.roundId);
+    const pool = (S.gameState.jackpot / LAMPORTS).toFixed(3);
+    const qubits = Number(S.gameState.totalQubits).toLocaleString();
+    currentRoundHtml = `<div class="hist-row" style="background:rgba(192,132,252,.04)"><span class="hist-r" style="color:var(--purple)">R${r}</span><span class="hist-w" style="color:var(--t2)">${qubits} qubits · active</span><span class="hist-p">${pool} XNT</span></div>`;
+  }
+  if(hist.length === 0 && !currentRoundHtml) {
+    el.innerHTML = '<div class="hist-row"><span class="hist-r">—</span><span class="hist-w" style="color:var(--t3)">Waiting for chain data…</span><span class="hist-p">—</span></div>';
+    return;
+  }
+  const pastHtml = hist.slice().reverse().map(h => {
+    if(h.note) return `<div class="hist-row"><span class="hist-r">R${h.round}</span><span class="hist-w" style="color:var(--t4)">${h.note}</span><span class="hist-p" style="color:var(--t4)">—</span></div>`;
+    const w = h.winner ? (h.winner.length > 10 ? h.winner.slice(0,4) + '…' + h.winner.slice(-4) : h.winner) : '—';
+    const poolStr = typeof h.pool === 'number' ? h.pool.toFixed(3) : '—';
+    return `<div class="hist-row"><span class="hist-r">R${h.round}</span><span class="hist-w">${w}</span><span class="hist-p">${poolStr} XNT</span></div>`;
+  }).join('');
+  el.innerHTML = currentRoundHtml + pastHtml;
+}
+// Bootstrap history from on-chain if we have no records
+function bootstrapHistory(gs) {
+  const hist = getRoundHistory();
+  const currentRound = Number(gs.roundId);
+  const totalRounds = Number(gs.totalRounds);
+  if(hist.length >= totalRounds) return; // already have enough
+  // We can't reconstruct exact data for past rounds, but we know they happened
+  // Only bootstrap if history is completely empty
+  if(hist.length > 0) return;
+  for(let r = 1; r <= totalRounds; r++) {
+    if(!hist.some(h => h.round === r)) {
+      hist.push({ round: r, pool: 0, winner: '—', qubits: 0, time: 0, note: 'Pre-history (no data recorded)' });
+    }
+  }
+  saveRoundHistory(hist);
+  renderHistory();
+}
+
+// ─── ROUND ACTIVITY LOG (localStorage) ───
+function getRoundActivity() {
+  try { return JSON.parse(localStorage.getItem('xnt3d_activity') || '[]'); } catch(e) { return []; }
+}
+function saveRoundActivity(log) {
+  localStorage.setItem('xnt3d_activity', JSON.stringify(log.slice(-50))); // keep last 50
+}
+function recordEntry(roundId, qubits, xntAmount) {
+  const log = getRoundActivity();
+  log.push({ round: roundId, qubits, xnt: xntAmount, time: Date.now() });
+  saveRoundActivity(log);
+  renderRoundActivity();
+}
+function renderRoundActivity() {
+  const el = document.getElementById('roundSpendLog');
+  if(!el) return;
+  const log = getRoundActivity();
+  if(!S.connected) {
+    el.innerHTML = '<div style="padding:16px;text-align:center;font-size:11px;color:var(--t4)">Connect wallet to view activity</div>';
+    return;
+  }
+  if(log.length === 0) {
+    el.innerHTML = '<div style="padding:16px;text-align:center;font-size:11px;color:var(--t4)">No entries yet</div>';
+    return;
+  }
+  // Group by round
+  const byRound = {};
+  log.forEach(e => {
+    if(!byRound[e.round]) byRound[e.round] = { qubits:0, xnt:0, entries:0 };
+    byRound[e.round].qubits += e.qubits;
+    byRound[e.round].xnt += e.xnt;
+    byRound[e.round].entries++;
+  });
+  const rounds = Object.keys(byRound).sort((a,b) => b-a);
+  el.innerHTML = rounds.map(r => {
+    const d = byRound[r];
+    const isCurrent = S.gameState && Number(r) === Number(S.gameState.roundId);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px">
+      <span style="color:${isCurrent?'var(--purple)':'var(--t3)'};font-family:var(--mono);font-weight:500;min-width:32px">R${r}</span>
+      <span style="color:var(--t2)">${d.qubits} qubits · ${d.entries} entr${d.entries===1?'y':'ies'}</span>
+      <span style="color:var(--gold);font-family:var(--mono);font-weight:600">${d.xnt.toFixed(3)} XNT</span>
+    </div>`;
+  }).join('');
+}
+
+// ─── VOLUME CHART ───
+// Stores snapshots of pool size + total qubits over time for the chart
+function getVolSnapshots() {
+  try { return JSON.parse(localStorage.getItem('xnt3d_vol') || '[]'); } catch(e) { return []; }
+}
+function saveVolSnapshots(snaps) {
+  localStorage.setItem('xnt3d_vol', JSON.stringify(snaps.slice(-120))); // ~10 min at 5s poll
+}
+function recordVolSnapshot() {
+  if(!S.gameState) return;
+  const snaps = getVolSnapshots();
+  const now = Date.now();
+  const round = Number(S.gameState.roundId);
+  // Don't record more than once per 5 seconds
+  if(snaps.length > 0 && now - snaps[snaps.length-1].t < 4500) return;
+  snaps.push({
+    t: now,
+    r: round,
+    pool: S.gameState.jackpot / LAMPORTS,
+    qubits: Number(S.gameState.totalQubits),
+    price: qubitPriceLamports(Number(S.gameState.totalQubits)) / LAMPORTS,
+    burn: (S.gameState.agiBurnPool || 0) / LAMPORTS,
+    vault: S.vaultBalance || 0,
+  });
+  saveVolSnapshots(snaps);
+}
+
+function drawVolChart() {
+  const canvas = document.getElementById('volChart');
+  const empty = document.getElementById('volChartEmpty');
+  if(!canvas) return;
+
+  const snaps = getVolSnapshots();
+  if(snaps.length < 3) {
+    if(empty) empty.style.display = 'flex';
+    return;
+  }
+  if(empty) empty.style.display = 'none';
+
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // ─── Bucket snapshots by round for per-round bars ───
+  // Also keep time-based points within current round for the line
+  const byRound = {};
+  for(const s of snaps) {
+    const r = s.r || 1;
+    if(!byRound[r]) byRound[r] = { first: s, last: s, maxPool: s.pool, points: [] };
+    byRound[r].last = s;
+    byRound[r].maxPool = Math.max(byRound[r].maxPool, s.pool);
+    byRound[r].points.push(s);
+  }
+  const roundKeys = Object.keys(byRound).sort((a,b) => a-b);
+  const buckets = roundKeys.map(r => {
+    const d = byRound[r];
+    return {
+      round: Number(r),
+      t: d.last.t,
+      pool: d.maxPool,
+      qubits: d.last.qubits,
+      volume: d.last.vault - d.first.vault,
+      poolDelta: d.last.pool - d.first.pool,
+      isUp: d.last.pool >= d.first.pool,
+      points: d.points,
+    };
+  });
+  // For the line, use all time-series points from all rounds
+  const linePoints = snaps;
+  if(buckets.length < 1) return;
+
+  const len = buckets.length;
+  const padL = 50, padR = 10, padT = 18, padB = 22;
+  const cW = W - padL - padR;
+  const cH = H - padT - padB;
+  const barZone = cH * 0.35; // bottom 35% for volume bars
+  const lineZone = cH * 0.60; // top 60% for pool line
+  const lineTop = padT;
+  const lineBot = padT + lineZone;
+  const barBot = H - padB;
+  const barTop = barBot - barZone;
+
+  // ─── Grid lines ───
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 0.5;
+  for(let i = 0; i <= 4; i++) {
+    const y = lineTop + (lineZone / 4) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+  }
+
+  // ─── Scale labels (left axis — pool) ───
+  const pools = buckets.map(b => b.pool);
+  const maxPool = Math.max(...pools, 0.001);
+  const minPool = Math.min(...pools);
+  const poolRange = (maxPool - minPool) || maxPool * 0.1 || 0.001;
+  // Scale from 0 so trend isn't exaggerated
+  const pMin = 0;
+  const pMax = maxPool * 1.15; // 15% headroom above max
+  const pRange = pMax - pMin;
+
+  // ─── Y-axis: XNT scale ───
+  ctx.font = '600 10px "JetBrains Mono"';
+  ctx.fillStyle = 'rgba(0,229,255,0.45)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for(let i = 0; i <= 4; i++) {
+    const y = lineTop + (lineZone / 4) * i;
+    const val = pMax - (pRange / 4) * i;
+    ctx.fillText(val.toFixed(2), padL - 6, y);
+    // Tick mark
+    ctx.strokeStyle = 'rgba(0,229,255,0.1)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(padL - 2, y); ctx.lineTo(padL, y); ctx.stroke();
+  }
+  // Y-axis label
+  ctx.save();
+  ctx.translate(8, lineTop + lineZone / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = '700 8px "Outfit"';
+  ctx.fillStyle = 'rgba(0,229,255,0.3)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('XNT', 0, 0);
+  ctx.restore();
+
+  // ─── X-axis: Round labels ───
+  const xStep = cW / Math.max(len - 1, 1);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = '600 10px "JetBrains Mono"';
+  for(let i = 0; i < len; i++) {
+    const x = padL + i * xStep;
+    const isCurrent = i === len - 1;
+    ctx.fillStyle = isCurrent ? 'rgba(0,255,179,0.6)' : 'rgba(242,242,255,0.3)';
+    ctx.fillText('R' + buckets[i].round, x, barBot + 5);
+    // Tick mark
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(x, barBot); ctx.lineTo(x, barBot + 3); ctx.stroke();
+  }
+
+  // ─── Volume bars ───
+  const vols = buckets.map(b => b.volume);
+  const maxVol = Math.max(...vols, 0.0001);
+
+  for(let i = 0; i < len; i++) {
+    const x = padL + i * xStep;
+    const barH = Math.max((vols[i] / maxVol) * barZone, vols[i] > 0 ? 2 : 0);
+    if(barH < 1) continue;
+
+    const barW = Math.max(xStep * 0.65, 3);
+    const bx = x - barW / 2;
+    const by = barBot - barH;
+    const isUp = buckets[i].isUp;
+
+    // Bar gradient — green for up, red for down
+    const grad = ctx.createLinearGradient(bx, by, bx, barBot);
+    if(isUp) {
+      grad.addColorStop(0, 'rgba(0,255,179,0.45)');
+      grad.addColorStop(0.6, 'rgba(0,229,255,0.2)');
+      grad.addColorStop(1, 'rgba(0,229,255,0.03)');
+    } else {
+      grad.addColorStop(0, 'rgba(255,77,106,0.4)');
+      grad.addColorStop(0.6, 'rgba(192,132,252,0.15)');
+      grad.addColorStop(1, 'rgba(192,132,252,0.02)');
+    }
+    ctx.fillStyle = grad;
+
+    // Rounded top bar
+    const r = Math.min(barW / 2, 2.5);
+    ctx.beginPath();
+    ctx.moveTo(bx + r, by);
+    ctx.lineTo(bx + barW - r, by);
+    ctx.quadraticCurveTo(bx + barW, by, bx + barW, by + r);
+    ctx.lineTo(bx + barW, barBot);
+    ctx.lineTo(bx, barBot);
+    ctx.lineTo(bx, by + r);
+    ctx.quadraticCurveTo(bx, by, bx + r, by);
+    ctx.fill();
+
+    // Top glow
+    ctx.shadowColor = isUp ? 'rgba(0,255,179,0.3)' : 'rgba(255,77,106,0.25)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = isUp ? 'rgba(0,255,179,0.3)' : 'rgba(255,77,106,0.25)';
+    ctx.fillRect(bx + 1, by, barW - 2, 1.5);
+    ctx.shadowBlur = 0;
+  }
+
+  // ─── Separator line between zones ───
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(padL, barTop - 4); ctx.lineTo(W - padR, barTop - 4); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ─── Pool trend line (uses all time-series points for smooth curve) ───
+  const points = [];
+  if(linePoints.length > 1) {
+    const tMin = linePoints[0].t, tMax = linePoints[linePoints.length-1].t;
+    const tRange = tMax - tMin || 1;
+    for(let i = 0; i < linePoints.length; i++) {
+      const x = padL + ((linePoints[i].t - tMin) / tRange) * cW;
+      const y = lineTop + (1 - (linePoints[i].pool - pMin) / pRange) * lineZone;
+      points.push({ x, y });
+    }
+  } else {
+    for(let i = 0; i < len; i++) {
+      const x = padL + i * xStep;
+      const y = lineTop + (1 - (pools[i] - pMin) / pRange) * lineZone;
+      points.push({ x, y });
+    }
+  }
+
+  // Fill under line
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for(let i = 1; i < points.length; i++) {
+    const prev = points[i-1], cur = points[i];
+    const cpx = (prev.x + cur.x) / 2;
+    ctx.bezierCurveTo(cpx, prev.y, cpx, cur.y, cur.x, cur.y);
+  }
+  ctx.lineTo(points[points.length-1].x, lineBot);
+  ctx.lineTo(points[0].x, lineBot);
+  ctx.closePath();
+  const fillGrad = ctx.createLinearGradient(0, lineTop, 0, lineBot);
+  fillGrad.addColorStop(0, 'rgba(0,229,255,0.1)');
+  fillGrad.addColorStop(0.6, 'rgba(192,132,252,0.04)');
+  fillGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fillGrad;
+  ctx.fill();
+
+  // Glow stroke
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for(let i = 1; i < points.length; i++) {
+    const prev = points[i-1], cur = points[i];
+    const cpx = (prev.x + cur.x) / 2;
+    ctx.bezierCurveTo(cpx, prev.y, cpx, cur.y, cur.x, cur.y);
+  }
+  ctx.strokeStyle = 'rgba(0,229,255,0.12)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Main stroke
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for(let i = 1; i < points.length; i++) {
+    const prev = points[i-1], cur = points[i];
+    const cpx = (prev.x + cur.x) / 2;
+    ctx.bezierCurveTo(cpx, prev.y, cpx, cur.y, cur.x, cur.y);
+  }
+  const lineGrad = ctx.createLinearGradient(padL, 0, W - padR, 0);
+  lineGrad.addColorStop(0, '#c084fc');
+  lineGrad.addColorStop(0.5, '#00e5ff');
+  lineGrad.addColorStop(1, '#00ffb3');
+  ctx.strokeStyle = lineGrad;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Data points
+  for(let i = 0; i < points.length; i++) {
+    const p = points[i];
+    ctx.fillStyle = i === points.length - 1 ? '#00ffb3' : 'rgba(0,229,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, i === points.length - 1 ? 3.5 : 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // End dot glow
+  const last = points[points.length - 1];
+  ctx.shadowColor = 'rgba(0,255,179,0.6)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#00ffb3';
+  ctx.beginPath(); ctx.arc(last.x, last.y, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Current pool value label
+  ctx.fillStyle = 'rgba(0,255,179,0.95)';
+  ctx.font = '700 12px "JetBrains Mono"';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  const poolNow = pools[pools.length-1];
+  ctx.fillText(poolNow.toFixed(3) + ' XNT', last.x - 8, last.y - 8);
+
+  // Legend (top right)
+  ctx.font = '700 9px "Outfit"';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  // Pool legend dot + label
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath(); ctx.arc(W - padR - 60, padT - 8, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,229,255,0.6)';
+  ctx.textAlign = 'left';
+  ctx.fillText('POOL', W - padR - 74, padT - 12);
+  // Volume legend dot + label
+  ctx.fillStyle = '#00ffb3';
+  ctx.beginPath(); ctx.arc(W - padR - 32, padT - 8, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,255,179,0.5)';
+  ctx.fillText('VOL/RND', W - padR - 26, padT - 12);
+}
+
+// Track last known round to detect transitions
+let _lastKnownRound = 0;
+function checkRoundTransition(gs) {
+  if(!gs) return;
+  const r = Number(gs.roundId);
+  if(_lastKnownRound > 0 && r > _lastKnownRound) {
+    // New round — reset timer state
+    _timerHitZero = false;
+    _displayedTimerEnd = 0;
+    // Round advanced — record the previous round
+    // We don't have the old jackpot anymore, but we can estimate from seed
+    // Actually the current jackpot IS the seed from the last round, so we can back-calculate
+    // Better: record what we had in S before the refresh
+    if(S._prevJackpot > 0) {
+      const winner = S._prevLastBuyer || '—';
+      recordRoundEnd(_lastKnownRound, S._prevJackpot, winner, S._prevTotalQubits || 0);
+    }
+  }
+  // Store current state for next transition detection
+  S._prevJackpot = gs.jackpot / LAMPORTS;
+  S._prevLastBuyer = gs.lastBuyer.toBase58 ? gs.lastBuyer.toBase58() : String(gs.lastBuyer);
+  S._prevTotalQubits = Number(gs.totalQubits);
+  _lastKnownRound = r;
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderDist(0);refresh();setInterval(tick,200);tick();renderHistory();renderRoundActivity();drawVolChart();
+  // Auto-reconnect wallet on refresh — retries for slow-injecting wallets
+  async function tryAutoConnect() {
+    if(S.connected) return true;
+    const providers = [];
+    if (window.x1) providers.push(window.x1);
+    if (window.x1wallet) providers.push(window.x1wallet);
+    if (window.x1Wallet) providers.push(window.x1Wallet);
+    if (window.solana?.isX1Wallet || window.solana?.isX1) providers.push(window.solana);
+    if (window.backpack?.solana) providers.push(window.backpack.solana);
+    if (window.backpack) providers.push(window.backpack);
+    if (window.phantom?.solana && !window.phantom.solana.isBraveWallet) providers.push(window.phantom.solana);
+    if (window.solana && !window.solana.isBraveWallet && !providers.includes(window.solana)) providers.push(window.solana);
+    for (const p of providers) {
+      try {
+        const r = await p.connect({ onlyIfTrusted: true });
+        if (r && r.publicKey) {
+          S.wallet = r.publicKey.toString();
+          S.walletPubkey = new PublicKey(S.wallet);
+          S.provider = p;
+          S.connected = true;
+          const s = S.wallet.slice(0,4)+'…'+S.wallet.slice(-4);
+          document.getElementById('walletBtn').textContent = s;
+          document.getElementById('walletBtn').classList.add('connected');
+          await refreshOnChain();
+          renderRoundActivity();
+          return true;
+        }
+      } catch(e) {}
+    }
+    return false;
+  }
+  // Try immediately, then retry at 500ms and 1500ms for slow wallets (Backpack, X1)
+  tryAutoConnect().then(ok => {
+    if(!ok) setTimeout(() => tryAutoConnect().then(ok2 => {
+      if(!ok2) setTimeout(tryAutoConnect, 1000);
+    }), 500);
+  });
+  // Initial fetch + poll — fetch game state immediately so viz has data
+  pollChain().then(() => { renderQuantumViz(); });
+  setInterval(pollChain, 5000);
+  // Start quantum field animation
+  animateViz();
+});
+</script>
+</body>
+</html>

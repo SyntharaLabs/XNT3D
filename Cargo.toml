@@ -1,0 +1,33 @@
+[package]
+name = "xnt3d"
+version = "0.1.0"
+edition = "2021"
+description = "XNT3D — Quantum Game Theory on X1 Blockchain (SVM)"
+license = "GPL-3.0"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "xnt3d"
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+solana-program = "1.18"
+borsh = "0.10"
+borsh-derive = "0.10"
+thiserror = "1.0"
+
+[dev-dependencies]
+solana-program-test = "1.18"
+solana-sdk = "1.18"
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+[profile.release.build-override]
+opt-level = 3
+incremental = false
+codegen-units = 1
